@@ -1,16 +1,20 @@
 import type { VoiceRange } from "./tone/judge";
 
+export type Stage = "listen" | "tones" | "understand";
+
 /** What this device remembers. Flowers only ever add up: nothing here expires or resets. */
 export type Progress = {
   flowers: { lesson: string; on: string }[];
   /** Drills and phrases worth another go, by id. */
   again: string[];
   country: string | null;
+  /** Where the learner is in the lesson, so they can close it and carry on later. */
+  place: { stage: Stage; at: number } | null;
   pitches: number[];
 };
 
 const KEY = "chinese-teacher/v1";
-const EMPTY: Progress = { flowers: [], again: [], country: null, pitches: [] };
+const EMPTY: Progress = { flowers: [], again: [], country: null, place: null, pitches: [] };
 
 export function load(): Progress {
   try {

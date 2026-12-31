@@ -22,7 +22,7 @@ export function Home({ progress, onStart, onPractise }: { progress: Progress; on
         <Staff words={meeting.phrases[0].words} canPlay={voice === "ready"} showMeanings={false} draw />
         <div className="cover-text">
           <button type="button" className="go" onClick={onStart}>
-            {flowers ? "Do “Meeting someone” again" : "Start “Meeting someone”"}
+            {progress.place ? "Carry on with" : flowers ? "Repeat" : "Start"} “{meeting.title}”
           </button>
         </div>
       </section>

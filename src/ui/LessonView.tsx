@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Lesson } from "../content/types";
-import { addPitches, rangeOf, type Progress } from "../progress";
+import { addPitches, rangeOf, type Progress, type Stage } from "../progress";
 import { CheckStep } from "./CheckStep";
 import { DrillStep } from "./DrillStep";
 import { Flower } from "./marks";
 import { PhraseStep } from "./PhraseStep";
 
-type Stage = "listen" | "tones" | "understand";
 const STAGE_NAMES: Record<Stage, string> = { listen: "Listen and repeat", tones: "Tones", understand: "Understand" };
 
 type Props = {
@@ -24,9 +23,11 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
   const checks = only ? [] : lesson.checks;
   const count: Record<Stage, number> = { listen: phrases.length, tones: drills.length, understand: checks.length };
   const stages = (Object.keys(count) as Stage[]).filter((s) => count[s] > 0);
+  const place = only ? null : progress.place;
+  const resume = place && place.at < (count[place.stage] ?? 0) ? place : null;
 
-  const [stage, setStage] = useState<Stage | "done">(stages[0]);
-  const [at, setAt] = useState(0);
+  const [stage, setStage] = useState<Stage | "done">(() => resume?.stage ?? stages[0]);
+  const [at, setAt] = useState(() => resume?.at ?? 0);
   const [missed, setMissed] = useState<string[]>([]);
   const body = useRef<HTMLDivElement>(null);
 
@@ -34,6 +35,10 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
     window.scrollTo(0, 0);
     body.current?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
   }, [stage, at]);
+
+  useEffect(() => {
+    if (!only) update((p) => ({ ...p, place: stage === "done" ? null : { stage, at } }));
+  }, [stage, at, only, update]);
 
   function forward(id: string | null, gotIt: boolean) {
     const nowMissed = id === null ? missed : gotIt ? missed.filter((m) => m !== id) : [...new Set([...missed, id])];
