@@ -55,8 +55,9 @@ GitHub Pages can't keep a key private, so the Talk tab is left out there. It nee
 
 ## The live call
 
-- The browser asks `api/talk.ts` for a one-time pass, then talks straight to Gemini Live (`gemini-live-1`) over a WebSocket. The key stays on the server, and Xiǎo Lín's instructions are locked inside the pass.
-- A pass lasts 12 minutes. The app asks her to wrap up after 9 and hangs up at 10 and a half.
+- The browser asks `api/talk.ts` for a one-time pass, then talks straight to Gemini Live (`gemini-3.8-live`) over a WebSocket. The key stays on the server, and Xiǎo Lín's instructions are locked inside the pass.
+- A pass lasts 12 minutes. The app asks her to wrap up after 8 and hangs up at 9 and a half, because Google may cut calls off at about 10.
+- `gemini-live-1` is newer, but its voice can turn into noise on long calls that repeat the same phrases ([report](https://discuss.ai.google.dev/t/217351)). It is only the backup. Check that report before switching back.
 - If a call can't connect, "Take turns instead" sends one recording at a time and the device's Mandarin voice reads the reply.
 - Gemini can't judge tones reliably, so Xiǎo Lín never says they were right or wrong. Nothing in the app checks tones. An earlier tone checker is in the git history, before "Make Talk a live call".
 - On the free plan, Google may use the audio to improve its products and people may review it. Free calls are also limited per minute and per day.

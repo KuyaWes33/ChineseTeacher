@@ -49,12 +49,13 @@ it("doesn't end the chat until the learner has said goodbye", async () => {
 
 it("hands out a call pass with the instructions locked in, and never the key", async () => {
   fetched.mockImplementation(async () => Response.json({ name: "auth_tokens/abc", other: "k" }));
-  expect(await (await ask({ want: "call" })).json()).toEqual({ token: "auth_tokens/abc" });
+  expect(await (await ask({ want: "call" })).json()).toEqual({ token: "auth_tokens/abc", model: "models/gemini-3.8-live" });
   const sent = JSON.parse(String(fetched.mock.calls[0][1]?.body));
   expect(sent.uses).toBe(1);
   expect(sent.bidiGenerateContentSetup.systemInstruction.parts[0].text).toContain("Xiǎo Lín");
   expect((await ask({ want: "call" }, "wrong")).status).toBe(401);
   expect(fetched).toHaveBeenCalledTimes(1);
+  expect((await (await ask({ want: "call", backup: true })).json()).model).toBe("models/gemini-live-1");
 });
 
 it("recaps a call, keeping only complete phrases", async () => {

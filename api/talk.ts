@@ -22,7 +22,11 @@ export type TalkProblem = "code" | "setup" | "busy" | "limit" | "bad";
 
 /** Tried in order: the best teacher first, then quicker ones for when it is overloaded. */
 const MODELS = ["gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"];
-export const LIVE_MODEL = "models/gemini-live-1";
+/**
+ * The second is only for when the first can't connect. gemini-live-1 is newer, but on long calls that repeat
+ * the same phrases, as practice does, its voice can turn into noise: discuss.ai.google.dev/t/217351
+ */
+const LIVE_MODELS = ["models/gemini-3.8-live", "models/gemini-live-1"];
 /** A pass stops working after this, so a copied one can't run up a long call. */
 const CALL_MINUTES = 12;
 const MAX_LINES = 120;
@@ -164,7 +168,7 @@ function readRequest(raw: unknown): TalkRequest | null {
 }
 
 /** A pass for one live call. The setup is locked inside it, so the browser can't change Xiǎo Lín's instructions. */
-async function callPass(key: string): Promise<{ token: string } | TalkProblem> {
+async function callPass(key: string, model: string): Promise<{ token: string; model: string } | TalkProblem> {
   try {
     const res = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
       method: "POST",
@@ -173,7 +177,7 @@ async function callPass(key: string): Promise<{ token: string } | TalkProblem> {
         uses: 1,
         expireTime: new Date(Date.now() + CALL_MINUTES * 60_000).toISOString(),
         bidiGenerateContentSetup: {
-          model: LIVE_MODEL,
+          model,
           generationConfig: {
             responseModalities: ["AUDIO"],
             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Leda" } }, languageCode: "zh-Hans" },
@@ -181,6 +185,8 @@ async function callPass(key: string): Promise<{ token: string } | TalkProblem> {
           systemInstruction: { parts: [{ text: CALL_PROMPT }] },
           inputAudioTranscription: {},
           outputAudioTranscription: {},
+          // Lets go of the oldest sound on long calls, so she isn't carrying the whole call in her head.
+          contextWindowCompression: { triggerTokens: 16_000, slidingWindow: { targetTokens: 6_000 } },
           // Learners pause to think, so wait longer than usual before answering, and don't jump at small noises.
           realtimeInputConfig: {
             automaticActivityDetection: {
@@ -195,7 +201,7 @@ async function callPass(key: string): Promise<{ token: string } | TalkProblem> {
       signal: AbortSignal.timeout(WAIT_MS),
     });
     const token = res.ok ? (await res.json()).name : null;
-    if (typeof token === "string") return { token };
+    if (typeof token === "string") return { token, model };
     console.warn(`call pass answered ${res.status}`);
     return res.status === 429 ? "limit" : res.status >= 500 ? "busy" : "setup";
   } catch (e) {
@@ -264,7 +270,7 @@ export async function POST(request: Request): Promise<Response> {
   const failed = (kind: TalkProblem) => problem(kind, kind === "limit" ? 429 : 503);
 
   if (raw?.want === "call") {
-    const pass = await callPass(key);
+    const pass = await callPass(key, LIVE_MODELS[raw.backup === true ? 1 : 0]);
     return typeof pass === "string" ? failed(pass) : Response.json(pass);
   }
   if (raw?.want === "recap") {

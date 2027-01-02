@@ -40,7 +40,7 @@ async function post<T>(body: object): Promise<T> {
 }
 
 export const send = (body: TalkRequest) => post<Reply>(body);
-export const getPass = async () => (await post<{ token: string }>({ want: "call" })).token;
+export const getPass = (backup: boolean) => post<{ token: string; model: string }>({ want: "call", backup });
 /** The phrases worth remembering from a call. Long calls are cut to the server's limits, keeping the end. */
 export const getRecap = async (lines: Line[]) =>
   (await post<{ fixes: Fix[] }>({ want: "recap", lines: lines.slice(-100).map((l) => ({ who: l.who, text: l.text.slice(0, 300) })) })).fixes;

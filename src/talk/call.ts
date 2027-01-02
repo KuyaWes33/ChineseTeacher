@@ -5,12 +5,11 @@ import { getPass } from "./send";
 
 const URL =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=";
-const MODEL = "models/gemini-live-1";
 const HER_RATE = 24_000;
 const CONNECT_MS = 15_000;
-/** In minutes. Long enough for the whole chat twice, short enough to spare the free allowance. */
-const WRAP_UP = 9;
-const LONGEST = 10.5;
+/** In minutes. Google may cut a call off at about ten, so finish properly before that. */
+const WRAP_UP = 8;
+const LONGEST = 9.5;
 
 export type CallProblem = TalkProblem | MicProblem | "unsupported" | "dropped";
 export type CallEvents = {
@@ -30,11 +29,14 @@ export type Call = {
 
 type ServerMessage = {
   setupComplete?: object;
+  /** The service is about to close this connection. */
+  goAway?: object;
   serverContent?: {
     modelTurn?: { parts?: { inlineData?: { data?: string } }[] };
     inputTranscription?: { text?: string };
     outputTranscription?: { text?: string };
     interrupted?: boolean;
+    generationComplete?: boolean;
     turnComplete?: boolean;
   };
 };
@@ -52,6 +54,11 @@ export function startCall(events: CallEvents): Call {
   let socket: WebSocket | null = null;
   let ready = false;
   let over = false;
+  let closing = false;
+  /** She is still sending a reply, though it may be a few seconds ahead of what is heard. */
+  let sending = false;
+  /** Ignore the rest of a reply the learner has cut short. */
+  let skipping = false;
   const timers: ReturnType<typeof setTimeout>[] = [];
   const captions = new Captions(events.onLines);
 
@@ -61,7 +68,8 @@ export function startCall(events: CallEvents): Call {
   const play = (data: string) => {
     const raw = atob(data);
     const n = raw.length >> 1;
-    if (!n) return;
+    // A reply can open with a scrap of empty sound, which would only click.
+    if (n <= 2) return;
     const buffer = ctx.createBuffer(1, n, HER_RATE);
     const out = buffer.getChannelData(0);
     for (let i = 0; i < n; i++) {
@@ -72,8 +80,8 @@ export function startCall(events: CallEvents): Call {
     piece.buffer = buffer;
     piece.connect(her);
     piece.onended = () => (playing = playing.filter((p) => p !== piece));
-    // A little slack when she starts, so a slow network doesn't chop up her first word.
-    queuedUntil = Math.max(queuedUntil, ctx.currentTime + 0.08);
+    // A little slack when she starts or falls behind, so a slow network doesn't chop up her words.
+    if (queuedUntil < ctx.currentTime) queuedUntil = ctx.currentTime + 0.15;
     piece.start(queuedUntil);
     queuedUntil += buffer.duration;
     playing.push(piece);
@@ -113,19 +121,30 @@ export function startCall(events: CallEvents): Call {
     };
   }
 
+  /** Waits for a gap, so she isn't told to finish in the middle of a sentence. */
+  function wrapUp() {
+    if (sending || queuedUntil > ctx.currentTime) timers.push(setTimeout(wrapUp, 500));
+    else tell({ text: "[Time is nearly up. Say a warm goodbye in Mandarin now.]" });
+  }
+
   function receive(message: ServerMessage) {
     if (message.setupComplete && !ready) {
       ready = true;
       listen(stream!);
       tell({ text: "[The learner has just joined. Say hello first.]" });
-      timers.push(setTimeout(() => tell({ text: "[Time is nearly up. Say a warm goodbye in Mandarin now.]" }), WRAP_UP * 60_000));
+      timers.push(setTimeout(wrapUp, WRAP_UP * 60_000));
       timers.push(setTimeout(() => finish(null), LONGEST * 60_000));
       events.onReady();
     }
+    if (message.goAway) closing = true;
     const c = message.serverContent;
     if (!c) return;
     if (c.interrupted) stopPlaying();
-    for (const part of c.modelTurn?.parts ?? []) if (part.inlineData?.data && !c.interrupted) play(part.inlineData.data);
+    else if (c.modelTurn) {
+      sending = true;
+      if (!skipping) for (const part of c.modelTurn.parts ?? []) if (part.inlineData?.data) play(part.inlineData.data);
+    }
+    if (c.interrupted || c.generationComplete || c.turnComplete) sending = skipping = false;
     captions.read(c.inputTranscription?.text, c.outputTranscription?.text, !!(c.interrupted || c.turnComplete));
   }
 
@@ -141,16 +160,21 @@ export function startCall(events: CallEvents): Call {
       throw (name === "NotFoundError" || name === "NotReadableError" ? "missing" : "blocked") satisfies CallProblem;
     }
     if (over) return stream.getTracks().forEach((t) => t.stop());
-    const pass = await getPass();
+    await dial(false);
+  }
+
+  async function dial(backup: boolean) {
+    const pass = await getPass(backup);
     if (over) return;
 
-    const ws = (socket = new WebSocket(URL + encodeURIComponent(pass)));
+    const ws = (socket = new WebSocket(URL + encodeURIComponent(pass.token)));
+    let told = false;
     ws.binaryType = "arraybuffer";
-    timers.push(setTimeout(() => !ready && finish("unsupported", "No answer in time"), CONNECT_MS));
+    timers.push(setTimeout(() => !ready && ws.readyState < WebSocket.CLOSING && lost("No answer in time", false), CONNECT_MS));
     // The real setup, with her instructions, is locked inside the pass.
-    ws.onopen = () => ws.send(JSON.stringify({ setup: { model: MODEL } }));
+    ws.onopen = () => ws.send(JSON.stringify({ setup: { model: pass.model } }));
     ws.onmessage = ({ data }) => {
-      if (over) return;
+      if (over || told) return;
       try {
         // The service sends its JSON as binary.
         receive(JSON.parse(typeof data === "string" ? data : new TextDecoder().decode(data)));
@@ -159,17 +183,25 @@ export function startCall(events: CallEvents): Call {
       }
     };
     ws.onclose = ({ code, reason }) => {
-      const detail = `${code}${reason ? ` ${reason}` : ""}`;
-      const limit = /quota|exhausted|rate limit/i.test(reason);
-      finish(limit ? "limit" : ready ? "dropped" : "unsupported", detail);
+      lost(`${code}${reason ? ` ${reason}` : ""}`, /quota|exhausted|rate limit/i.test(reason));
+    };
+    const lost = (detail: string, limit: boolean) => {
+      if (told) return;
+      told = true;
+      if (ready) return finish(closing ? null : limit ? "limit" : "dropped", detail);
+      if (backup || over) return finish(limit ? "limit" : "unsupported", detail);
+      ws.close(1000);
+      dial(true).catch(fail);
     };
   }
 
-  connect().catch((e) => finish(typeof e === "string" ? (e as CallProblem) : "unsupported", e instanceof Error ? e.name : ""));
+  const fail = (e: unknown) => finish(typeof e === "string" ? (e as CallProblem) : "unsupported", e instanceof Error ? e.name : "");
+  connect().catch(fail);
 
   return {
     nudge: (note) => {
       stopPlaying();
+      skipping = sending;
       tell({ text: `[${note}]` });
     },
     end: () => finish(null),
