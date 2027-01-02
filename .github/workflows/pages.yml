@@ -30,6 +30,10 @@ jobs:
       - run: npx vite build --mode page
       - uses: actions/upload-pages-artifact@v5
         with:
+          # A name per attempt, because a re-run can't publish when two copies share a name.
+          name: github-pages-${{ github.run_attempt }}
           path: dist-page
       - id: deploy
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
