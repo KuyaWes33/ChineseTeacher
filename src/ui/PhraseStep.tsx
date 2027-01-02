@@ -15,11 +15,16 @@ type Props = {
   onBack?: () => void;
 };
 
+const NO_SOUND =
+  "There’s no sound for this one on your device. Try Chrome or Edge, or add Chinese in your device’s text-to-speech settings.";
+
 /** Guess it, hear it, say it. */
 export function PhraseStep({ phrase, choice, onChoice, met, onMet, next, onNext, onBack }: Props) {
   const { english, words } = filled(phrase, choice);
   const text = hanziOf(words);
-  const canSay = useCanSay(text);
+  /** A gap only the learner can fill, such as their job. Until they do, there is no whole phrase to hear. */
+  const waiting = !!phrase.pick && !phrase.pick.first && !choice;
+  const canSay = useCanSay(text) && !waiting;
   const [shown, setShown] = useState(met || !!phrase.theirs);
   const [cue, setCue] = useState<"listen" | "turn" | "after" | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -123,8 +128,7 @@ export function PhraseStep({ phrase, choice, onChoice, met, onMet, next, onNext,
           </>
         ) : (
           <p className="notice">
-            There’s no sound for this one on your device. Try Chrome or Edge, or add Chinese in your device’s text-to-speech
-            settings.
+            {waiting ? "Choose yours from the list and you’ll hear the whole phrase." : NO_SOUND}
           </p>
         )}
         <p className="note">{phrase.note}</p>
