@@ -1,4 +1,4 @@
-import type { Syllable, Word } from "./types";
+import type { Choice, Syllable } from "./types";
 import type { Tone } from "../tone/shapes";
 
 const country = (english: string, hanzi: string, pinyin: string, tones: Tone[]) => ({
@@ -25,7 +25,9 @@ export const COUNTRIES = [
   country("Vietnam", "越南", "Yuè nán", [4, 2]),
 ];
 
-export function countryWord(english: string): Word {
-  const c = COUNTRIES.find((x) => x.english === english) ?? COUNTRIES.find((x) => x.english === "United States")!;
-  return { syllables: c.syllables, meaning: c.english };
-}
+const THE = /^United|^Philippines/;
+export const COUNTRY_CHOICES: Choice[] = COUNTRIES.map((c) => ({
+  label: c.english,
+  english: `I’m from ${THE.test(c.english) ? "the " : ""}${c.english}`,
+  words: [{ syllables: c.syllables, meaning: c.english }],
+}));

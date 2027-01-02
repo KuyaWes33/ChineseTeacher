@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { TalkProblem, TalkRequest, Turn } from "../../api/talk";
+import type { SceneId, TalkProblem, TalkRequest, Turn } from "../../api/talk";
 import { ONE_SENTENCE, record, type MicProblem, type Recording } from "../audio/mic";
 import { hush, say, useVoice } from "../audio/say";
 import { PARTNER } from "../content/talk";
@@ -21,14 +21,14 @@ const PROBLEMS: Record<Exclude<TalkProblem, "code"> | MicProblem | "silent", str
 const LONGEST_CHAT = 24;
 
 /** One recording, one reply. For when a live call isn't possible. */
-export function TurnsStep({ onNext, onWrongCode }: { onNext: () => void; onWrongCode: () => void }) {
+export function TurnsStep({ scene, onNext, onWrongCode }: { scene: SceneId; onNext: () => void; onWrongCode: () => void }) {
   const voice = useVoice();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [phase, setPhase] = useState<"idle" | "opening" | "listening" | "waiting">("idle");
   const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
   const [showEnglish, setShowEnglish] = useState(false);
   const [typing, setTyping] = useState(false);
-  const [unanswered, setUnanswered] = useState<{ what: Omit<TalkRequest, "turns">; so_far: Turn[] } | null>(null);
+  const [unanswered, setUnanswered] = useState<{ what: Omit<TalkRequest, "turns" | "scene">; so_far: Turn[] } | null>(null);
   const meter = useRef<HTMLSpanElement>(null);
   const rec = useRef<Recording | null>(null);
   const alive = useRef(true);
@@ -47,12 +47,12 @@ export function TurnsStep({ onNext, onWrongCode }: { onNext: () => void; onWrong
   const over = !!now?.reply.over || turns.length >= LONGEST_CHAT;
   const fixes = turns.flatMap((t) => (t.reply.fix ? [t.reply.fix] : []));
 
-  async function ask(what: Omit<TalkRequest, "turns">, so_far: Turn[] = turns) {
+  async function ask(what: Omit<TalkRequest, "turns" | "scene">, so_far: Turn[] = turns) {
     setPhase("waiting");
     setProblem(null);
     setUnanswered(null);
     try {
-      const reply = await send({ ...what, turns: so_far });
+      const reply = await send({ ...what, turns: so_far, scene });
       if (!alive.current) return;
       setTurns([...so_far, { heard: so_far.length ? reply.heard : "", reply }]);
       setShowEnglish(false);
@@ -160,7 +160,7 @@ export function TurnsStep({ onNext, onWrongCode }: { onNext: () => void; onWrong
       </div>
       <div className={phase === "waiting" ? "talk-reply faded" : "talk-reply"}>
         {toSentences(now.reply.chinese).map((words, i) => (
-          <Staff key={`${turns.length}-${i}`} words={words} canPlay={voice === "ready"} showMeanings={false} />
+          <Staff key={`${turns.length}-${i}`} words={words} showMeanings={false} />
         ))}
       </div>
       <div className="column">

@@ -20,14 +20,14 @@ afterEach(() => {
 });
 
 it("keeps out anyone without the code, and never calls Gemini for them", async () => {
-  expect((await ask({ turns: [] }, "wrong")).status).toBe(401);
+  expect((await ask({ scene: "meeting", turns: [] }, "wrong")).status).toBe(401);
   vi.stubEnv("ACCESS_CODE", "");
-  expect((await ask({ turns: [] }, "")).status).toBe(503);
+  expect((await ask({ scene: "meeting", turns: [] }, "")).status).toBe(503);
   expect(fetched).not.toHaveBeenCalled();
 });
 
 it("refuses oversized or malformed requests", async () => {
-  for (const bad of [null, {}, { turns: [], audio: "A".repeat(900_001) }, { turns: [{ heard: 1 }] }, { turns: [], text: "x".repeat(301) }]) {
+  for (const bad of [null, {}, { turns: [] }, { scene: "toString", turns: [] }, { want: "call", scene: "nope" }, { scene: "meeting", turns: [], audio: "A".repeat(900_001) }, { scene: "meeting", turns: [{ heard: 1 }] }, { scene: "meeting", turns: [], text: "x".repeat(301) }]) {
     expect((await ask(bad)).status).toBe(400);
   }
   expect(fetched).not.toHaveBeenCalled();
@@ -35,7 +35,7 @@ it("refuses oversized or malformed requests", async () => {
 
 it("moves to the next model when one is overloaded or replies with nonsense", async () => {
   fetched.mockResolvedValueOnce(new Response("", { status: 503 })).mockResolvedValueOnce(gemini({ oops: 1 })).mockResolvedValueOnce(gemini(reply));
-  const res = await ask({ turns: [] });
+  const res = await ask({ scene: "meeting", turns: [] });
   expect(await res.json()).toEqual(reply);
   expect(fetched).toHaveBeenCalledTimes(3);
 });
@@ -43,19 +43,19 @@ it("moves to the next model when one is overloaded or replies with nonsense", as
 it("doesn't end the chat until the learner has said goodbye", async () => {
   fetched.mockImplementation(async () => gemini({ ...reply, chinese: "再见！", over: true }));
   const turns = [{ heard: "", reply }];
-  const over = async (text: string) => (await (await ask({ turns, text })).json()).over;
+  const over = async (text: string) => (await (await ask({ scene: "meeting", turns, text })).json()).over;
   expect([await over("我叫Sam"), await over("再见"), await over("zàijiàn"), await over("bye")]).toEqual([false, true, true, true]);
 });
 
 it("hands out a call pass with the instructions locked in, and never the key", async () => {
   fetched.mockImplementation(async () => Response.json({ name: "auth_tokens/abc", other: "k" }));
-  expect(await (await ask({ want: "call" })).json()).toEqual({ token: "auth_tokens/abc", model: "models/gemini-3.8-live" });
+  expect(await (await ask({ want: "call", scene: "meeting" })).json()).toEqual({ token: "auth_tokens/abc", model: "models/gemini-3.8-live" });
   const sent = JSON.parse(String(fetched.mock.calls[0][1]?.body));
   expect(sent.uses).toBe(1);
   expect(sent.bidiGenerateContentSetup.systemInstruction.parts[0].text).toContain("Xiǎo Lín");
-  expect((await ask({ want: "call" }, "wrong")).status).toBe(401);
+  expect((await ask({ want: "call", scene: "meeting" }, "wrong")).status).toBe(401);
   expect(fetched).toHaveBeenCalledTimes(1);
-  expect((await (await ask({ want: "call", backup: true })).json()).model).toBe("models/gemini-live-1");
+  expect((await (await ask({ want: "call", scene: "meeting", backup: true })).json()).model).toBe("models/gemini-live-1");
 });
 
 it("recaps a call, keeping only complete phrases", async () => {
@@ -67,20 +67,31 @@ it("recaps a call, keeping only complete phrases", async () => {
 
 it("says when the daily allowance is used up", async () => {
   fetched.mockImplementation(async () => new Response("", { status: 429 }));
-  const res = await ask({ turns: [] });
+  const res = await ask({ scene: "meeting", turns: [] });
   expect([res.status, await res.json()]).toEqual([429, { problem: "limit" }]);
 });
 
 it("never passes Gemini's own errors on to the browser", async () => {
   fetched.mockImplementation(async () => new Response("secret details", { status: 403 }));
-  const res = await ask({ turns: [] });
+  const res = await ask({ scene: "meeting", turns: [] });
   expect([res.status, await res.text()]).toEqual([503, '{"problem":"setup"}']);
 });
 
 it("sends the recording, and shows typed words back exactly as typed", async () => {
   fetched.mockImplementation(async () => gemini(reply));
   const turns = [{ heard: "", reply }];
-  await ask({ turns, audio: "UklGRg==" });
+  await ask({ scene: "meeting", turns, audio: "UklGRg==" });
   expect(String(fetched.mock.calls[0][1]?.body)).toContain('"data":"UklGRg=="');
-  expect((await (await ask({ turns, text: "我叫Sam" })).json()).heard).toBe("我叫Sam");
+  expect((await (await ask({ scene: "meeting", turns, text: "我叫Sam" })).json()).heard).toBe("我叫Sam");
+});
+
+it("plays the scene of the lesson it was called from", async () => {
+  fetched.mockImplementation(async () => Response.json({ name: "auth_tokens/abc" }));
+  await ask({ want: "call", scene: "ordering" });
+  expect(String(fetched.mock.calls[0][1]?.body)).toContain("waiter");
+  fetched.mockImplementation(async () => gemini({ ...reply, chinese: "好的，再见！", over: true }));
+  const turns = [{ heard: "", reply }];
+  const over = async (text: string) => (await (await ask({ scene: "ordering", turns, text })).json()).over;
+  expect([await over("我要一碗面"), await over("服务员，买单！")]).toEqual([false, true]);
+  expect(String(fetched.mock.lastCall![1]?.body)).toContain("几位");
 });

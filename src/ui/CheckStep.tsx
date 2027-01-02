@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
-import { hush, say, useVoice } from "../audio/say";
-import { hanziOf, pinyinOf, type Check, type Phrase } from "../content/types";
+import { hush, say, useCanSay } from "../audio/say";
+import { filled, hanziOf, pinyinOf, type Check, type Phrase } from "../content/types";
 import { Cross, Tick } from "./marks";
 
 type Props = { check: Check; phrase: Phrase; next: string; onNext: (right: boolean) => void };
 
 export function CheckStep({ check, phrase, next, onNext }: Props) {
-  const voice = useVoice();
+  // The one the question is about, whatever the learner chose for themselves.
+  const { words } = phrase.pick?.first ? filled(phrase, null) : phrase;
   const [picked, setPicked] = useState<number | null>(null);
-  const text = hanziOf(phrase.words);
+  const text = hanziOf(words);
+  const canSay = useCanSay(text);
   const done = picked !== null;
   const right = done && !!check.answers[picked].right;
   useEffect(() => hush, []);
@@ -16,18 +18,18 @@ export function CheckStep({ check, phrase, next, onNext }: Props) {
   return (
     <div className="column check">
       <h1 tabIndex={-1}>{check.ask === "meaning" ? "Listen. What did they say?" : "Listen. What would you say back?"}</h1>
-      {voice !== "none" ? (
+      {canSay ? (
         <div className="actions">
-          <button type="button" className="go" disabled={voice !== "ready"} onClick={() => say(text)}>
+          <button type="button" className="go" onClick={() => void say(text)}>
             Hear it
           </button>
-          <button type="button" className="plain" disabled={voice !== "ready"} onClick={() => say(text, true)}>
+          <button type="button" className="plain" onClick={() => void say(text, true)}>
             Hear it slowly
           </button>
         </div>
       ) : (
         <p className="notice">
-          This device has no Chinese voice, so read it instead: <strong>{pinyinOf(phrase.words)}</strong>
+          There’s no sound for this one on your device, so read it instead: <strong>{pinyinOf(words)}</strong>
         </p>
       )}
       <ul className="answers">
@@ -53,7 +55,7 @@ export function CheckStep({ check, phrase, next, onNext }: Props) {
         {done && (
           <p className="red">
             <span>
-              <strong>{right ? "Right." : "Not quite."}</strong> They said {pinyinOf(phrase.words)}. {check.why}
+              <strong>{right ? "Right." : "Not quite."}</strong> They said {pinyinOf(words)}. {check.why}
             </span>
           </p>
         )}

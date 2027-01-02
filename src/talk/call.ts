@@ -1,4 +1,4 @@
-import type { Line, TalkProblem } from "../../api/talk";
+import type { Line, SceneId, TalkProblem } from "../../api/talk";
 import type { MicProblem } from "../audio/mic";
 import { RATE, resampler, toBase64, toPcm } from "./pcm";
 import { getPass } from "./send";
@@ -42,7 +42,7 @@ type ServerMessage = {
 };
 
 /** Call this straight from a button press: browsers only let sound start then. */
-export function startCall(events: CallEvents): Call {
+export function startCall(scene: SceneId, events: CallEvents): Call {
   const ctx = new AudioContext();
   void ctx.resume();
   const her = ctx.createAnalyser();
@@ -164,7 +164,7 @@ export function startCall(events: CallEvents): Call {
   }
 
   async function dial(backup: boolean) {
-    const pass = await getPass(backup);
+    const pass = await getPass(scene, backup);
     if (over) return;
 
     const ws = (socket = new WebSocket(URL + encodeURIComponent(pass.token)));

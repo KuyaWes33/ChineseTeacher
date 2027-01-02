@@ -1,4 +1,4 @@
-import type { Fix, Line, Reply, TalkProblem, TalkRequest } from "../../api/talk";
+import type { Fix, Line, Reply, SceneId, TalkProblem, TalkRequest } from "../../api/talk";
 import type { Take } from "../audio/mic";
 import { trackPitch } from "../tone/pitch";
 import { RATE, resampler, toBase64, toPcm } from "./pcm";
@@ -40,7 +40,7 @@ async function post<T>(body: object): Promise<T> {
 }
 
 export const send = (body: TalkRequest) => post<Reply>(body);
-export const getPass = (backup: boolean) => post<{ token: string; model: string }>({ want: "call", backup });
+export const getPass = (scene: SceneId, backup: boolean) => post<{ token: string; model: string }>({ want: "call", scene, backup });
 /** The phrases worth remembering from a call. Long calls are cut to the server's limits, keeping the end. */
 export const getRecap = async (lines: Line[]) =>
   (await post<{ fixes: Fix[] }>({ want: "recap", lines: lines.slice(-100).map((l) => ({ who: l.who, text: l.text.slice(0, 300) })) })).fixes;

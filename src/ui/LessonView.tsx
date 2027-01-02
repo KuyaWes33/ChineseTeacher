@@ -1,11 +1,16 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import type { Lesson } from "../content/types";
+import type { SceneId } from "../../api/talk";
+import { ALL_PHRASES } from "../content/lessons";
+import { PROVERBS } from "../content/proverbs";
+import { hanziOf, pinyinOf, type Lesson } from "../content/types";
 import type { Progress, Stage } from "../progress";
 import { CheckStep } from "./CheckStep";
 import { Flower } from "./marks";
 import { PhraseStep } from "./PhraseStep";
+import { Squares } from "./ProverbView";
+import { StoryStep } from "./StoryStep";
 
-const STAGE_NAMES: Record<Stage, string> = { listen: "Listen", understand: "Understand", talk: "Talk" };
+const STAGE_NAMES: Record<Stage, string> = { watch: "Watch", listen: "Listen", understand: "Understand", talk: "Talk" };
 /** The single-file preview has no server behind it, so there is nobody to talk to. */
 const CAN_TALK = import.meta.env.MODE !== "page";
 /** Loaded when opened, because its pinyin dictionary is as big as the rest of the app. */
@@ -13,23 +18,25 @@ const TalkStep = import.meta.env.MODE !== "page" ? lazy(() => import("./TalkStep
 
 type Props = {
   lesson: Lesson;
-  /** When set, only these phrases are practised. */
+  /** When set, only these phrases are practised, whichever lesson they are from. */
   only: string[] | null;
   progress: Progress;
   update: (change: (p: Progress) => Progress) => void;
   onClose: () => void;
+  onProverb: (id: string) => void;
 };
 
-export function LessonView({ lesson, only, progress, update, onClose }: Props) {
-  const phrases = only ? lesson.phrases.filter((p) => only.includes(p.id)) : lesson.phrases;
+export function LessonView({ lesson, only, progress, update, onClose, onProverb }: Props) {
+  const phrases = only ? ALL_PHRASES.filter((p) => only.includes(p.id)) : lesson.phrases;
   const checks = only ? [] : lesson.checks;
-  const count: Record<Stage, number> = { listen: phrases.length, understand: checks.length, talk: only || !CAN_TALK ? 0 : 1 };
+  const count: Record<Stage, number> = { watch: !only && lesson.story ? 1 : 0, listen: phrases.length, understand: checks.length, talk: only || !CAN_TALK ? 0 : 1 };
   const stages = (Object.keys(count) as Stage[]).filter((s) => count[s] > 0);
-  const place = only ? null : progress.place;
+  const place = !only && progress.place?.lesson === lesson.id ? progress.place : null;
   const resume = place && place.at < (count[place.stage] ?? 0) ? place : null;
 
   const [stage, setStage] = useState<Stage | "done">(() => resume?.stage ?? stages[0]);
   const [at, setAt] = useState(() => resume?.at ?? 0);
+  const [met, setMet] = useState<string[]>([]);
   const [missed, setMissed] = useState<string[]>([]);
   const body = useRef<HTMLDivElement>(null);
 
@@ -39,8 +46,8 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
   }, [stage, at]);
 
   useEffect(() => {
-    if (!only) update((p) => ({ ...p, place: stage === "done" ? null : { stage, at } }));
-  }, [stage, at, only, update]);
+    if (!only) update((p) => ({ ...p, place: stage === "done" ? null : { lesson: lesson.id, stage, at } }));
+  }, [stage, at, only, update, lesson.id]);
 
   function forward(id: string | null, gotIt: boolean) {
     const nowMissed = id === null ? missed : gotIt ? missed.filter((m) => m !== id) : [...new Set([...missed, id])];
@@ -61,7 +68,7 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
   const last = stage !== "done" && at + 1 === count[stage];
   const following = stage !== "done" ? stages[stages.indexOf(stage) + 1] : undefined;
   const nextLabel = (thing: string) =>
-    !last ? `Next ${thing}` : following === "understand" ? "On to understanding" : following === "talk" ? "On to talking" : "Finish";
+    !last ? `Next ${thing}` : following === "listen" ? "On to the phrases" : following === "understand" ? "On to understanding" : following === "talk" ? "On to talking" : "Finish";
 
   return (
     <main className="lesson">
@@ -97,12 +104,15 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
       </header>
 
       <div className="page" ref={body}>
+        {stage === "watch" && lesson.story && <StoryStep story={lesson.story} next={nextLabel("")} onNext={() => forward(null, true)} />}
         {stage === "listen" && (
           <PhraseStep
             key={phrases[at].id}
             phrase={phrases[at]}
-            country={progress.country}
-            onCountry={(country) => update((p) => ({ ...p, country }))}
+            choice={progress.choices[phrases[at].id] ?? null}
+            onChoice={(label) => update((p) => ({ ...p, choices: { ...p.choices, [phrases[at].id]: label } }))}
+            met={met.includes(phrases[at].id)}
+            onMet={() => setMet((m) => [...m, phrases[at].id])}
             next={nextLabel("phrase")}
             onNext={() => forward(only ? phrases[at].id : null, true)}
             onBack={at > 0 ? () => setAt(at - 1) : undefined}
@@ -119,18 +129,23 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
         )}
         {stage === "talk" && (
           <Suspense fallback={<p className="column">Opening…</p>}>
-            <TalkStep onNext={() => forward(null, true)} />
+            <TalkStep scene={lesson.id as SceneId} pretend={lesson.pretend} onNext={() => forward(null, true)} />
           </Suspense>
         )}
-        {stage === "done" && <Done lesson={lesson} missed={missed} practice={!!only} flowers={progress.flowers.length} onClose={onClose} />}
+        {stage === "done" && <Done lesson={lesson} missed={missed} practice={!!only} flowers={progress.flowers.length} onClose={onClose} onProverb={onProverb} />}
       </div>
     </main>
   );
 }
 
-function Done({ lesson, missed, practice, flowers, onClose }: { lesson: Lesson; missed: string[]; practice: boolean; flowers: number; onClose: () => void }) {
-  const items = lesson.phrases
-    .filter((p) => missed.includes(p.id)).map((p) => ({ id: p.id, hanzi: p.words.map((w) => (w.blank ? "…" : w.syllables.map((s) => s.hanzi).join(""))).join(""), says: p.words.map((w) => (w.blank ? "…" : w.syllables.map((s) => s.pinyin).join(""))).join(" "), means: p.english }));
+function Done({ lesson, missed, practice, flowers, onClose, onProverb }: Pick<Props, "lesson" | "onClose" | "onProverb"> & { missed: string[]; practice: boolean; flowers: number }) {
+  const items = ALL_PHRASES.filter((p) => missed.includes(p.id)).map((p) => ({
+    id: p.id,
+    hanzi: p.words.map((w) => (w.blank ? "…" : hanziOf([w]))).join(""),
+    says: pinyinOf(p.words),
+    means: p.english,
+  }));
+  const saying = practice ? undefined : PROVERBS.find((p) => p.id === lesson.saying);
   return (
     <div className="column done">
       {!practice && <Flower className="stamp" />}
@@ -142,7 +157,7 @@ function Done({ lesson, missed, practice, flowers, onClose }: { lesson: Lesson; 
           ? items.length
             ? "A few are still tricky. They’ll be waiting on the first page."
             : "Nothing left to go back over."
-          : "You can now greet someone, swap names, and say where you’re from. Try it on a real person today, even just nǐ hǎo."}
+          : lesson.done}
       </p>
       {items.length > 0 && (
         <>
@@ -159,6 +174,15 @@ function Done({ lesson, missed, practice, flowers, onClose }: { lesson: Lesson; 
             ))}
           </ul>
         </>
+      )}
+      {saying && (
+        <section className="keep">
+          <h2>A saying to keep</h2>
+          <Squares proverb={saying} />
+          <button type="button" className="plain" onClick={() => onProverb(saying.id)}>
+            See what it means
+          </button>
+        </section>
       )}
       <div className="actions end">
         <button type="button" className="go" onClick={onClose}>

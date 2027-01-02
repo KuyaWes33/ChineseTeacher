@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { Fix, Line } from "../../api/talk";
+import type { Fix, Line, SceneId } from "../../api/talk";
 import { hush, say, useVoice } from "../audio/say";
 import { PARTNER } from "../content/talk";
 import { startCall, type Call, type CallProblem } from "../talk/call";
@@ -21,7 +21,7 @@ const PROBLEMS: Record<Exclude<CallProblem, "code">, string> = {
 
 type View = "start" | "calling" | "call" | "recap" | "turns";
 
-export default function TalkStep({ onNext }: { onNext: () => void }) {
+export default function TalkStep({ scene, pretend, onNext }: { scene: SceneId; pretend: string; onNext: () => void }) {
   const [view, setView] = useState<View>("start");
   const [needCode, setNeedCode] = useState(!hasCode());
   const [wrongCode, setWrongCode] = useState(false);
@@ -56,7 +56,7 @@ export default function TalkStep({ onNext }: { onNext: () => void }) {
     setLines([]);
     setView("calling");
     let said: Line[] = [];
-    const c: Call = startCall({
+    const c: Call = startCall(scene, {
       onLines: (l) => {
         said = l;
         setLines(l);
@@ -92,7 +92,7 @@ export default function TalkStep({ onNext }: { onNext: () => void }) {
     </div>
   );
 
-  if (view === "turns") return <TurnsStep onNext={onNext} onWrongCode={askCode} />;
+  if (view === "turns") return <TurnsStep scene={scene} onNext={onNext} onWrongCode={askCode} />;
   if (view === "recap") return <Recap lines={lines} trouble={trouble} onAgain={dial} onNext={onNext} />;
   if (call && view === "call") return <OnCall call={call} lines={lines} />;
 
@@ -100,8 +100,8 @@ export default function TalkStep({ onNext }: { onNext: () => void }) {
     <div className="column">
       <h1 tabIndex={-1}>Talk with {PARTNER.pinyin}, live</h1>
       <p>
-        Pretend you’ve just met at a party. Talk in Chinese or English, and {PARTNER.pinyin} talks back. You can interrupt, joke,
-        or say you’re lost. Headphones help.
+        {pretend.replace("{her}", PARTNER.pinyin)} Talk in Chinese or English, and {PARTNER.pinyin} talks back. You can
+        interrupt, joke, or say you’re lost. Headphones help.
       </p>
       <p className="notice">
         This part isn’t private. Your voice goes to Google’s AI, and Google may keep it to improve its products. Use a made-up

@@ -1,74 +1,138 @@
-import { hush, say, useVoice } from "../audio/say";
-import { COUNTRIES, countryWord } from "../content/countries";
-import { hanziOf, type Phrase, type Word } from "../content/types";
+import { useEffect, useRef, useState } from "react";
+import { hush, say, useCanSay } from "../audio/say";
+import { filled, hanziOf, type Phrase } from "../content/types";
 import { Staff } from "./Staff";
-import { useEffect } from "react";
 
 type Props = {
   phrase: Phrase;
-  country: string | null;
-  onCountry: (name: string) => void;
+  choice: string | null;
+  onChoice: (label: string) => void;
+  /** They have met this phrase already, so there is nothing to guess. */
+  met: boolean;
+  onMet: () => void;
   next: string;
   onNext: () => void;
   onBack?: () => void;
 };
 
-export function withCountry(phrase: Phrase, country: string | null): Word[] {
-  if (!phrase.pickCountry || !country) return phrase.words;
-  return phrase.words.map((w) => (w.blank ? countryWord(country) : w));
-}
-
-export function PhraseStep({ phrase, country, onCountry, next, onNext, onBack }: Props) {
-  const voice = useVoice();
-  const words = withCountry(phrase, country);
+/** Guess it, hear it, say it. */
+export function PhraseStep({ phrase, choice, onChoice, met, onMet, next, onNext, onBack }: Props) {
+  const { english, words } = filled(phrase, choice);
   const text = hanziOf(words);
-  useEffect(() => hush, [phrase.id]);
+  const canSay = useCanSay(text);
+  const [shown, setShown] = useState(met || !!phrase.theirs);
+  const [cue, setCue] = useState<"listen" | "turn" | "after" | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Long enough to think for a moment and say it without rushing. */
+  const yourTurn = 2200 + text.length * 450;
+
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      hush();
+    },
+    [],
+  );
+
+  async function hear(line: string, slow = false) {
+    clearTimeout(timer.current);
+    setCue("listen");
+    if (!(await say(line, slow))) return setCue((c) => (c === "listen" ? null : c));
+    setCue("turn");
+    timer.current = setTimeout(() => setCue("after"), yourTurn);
+  }
+
+  const back = onBack && (
+    <button type="button" className="quiet" onClick={onBack}>
+      Back
+    </button>
+  );
+
+  if (!shown) {
+    return (
+      <div className="column guess">
+        <h1 tabIndex={-1}>{english}</h1>
+        <p>How would you say it in Chinese? Have a go out loud first. A wild guess still helps it stick.</p>
+        <div className="actions end">
+          <button
+            type="button"
+            className="go"
+            onClick={() => {
+              setShown(true);
+              onMet();
+              if (canSay) void hear(text);
+            }}
+          >
+            {canSay ? "Hear the answer" : "Show the answer"}
+          </button>
+          {back}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
       <div className="column">
-        <h1 tabIndex={-1}>{phrase.pickCountry && country ? `I’m from ${/^United/.test(country) || country === "Philippines" ? "the " : ""}${country}` : phrase.english}</h1>
+        {phrase.theirs && <p>Listen out for this one. Other people will say it to you.</p>}
+        <h1 tabIndex={-1}>{english}</h1>
       </div>
-      <Staff words={words} canPlay={voice === "ready"} />
+      <Staff words={words} />
       <div className="column">
-        {phrase.pickCountry && (
+        {phrase.pick && (
           <p className="field">
-            <label htmlFor="country">Your country</label>
-            <select id="country" value={country ?? ""} onChange={(e) => onCountry(e.target.value)}>
-              <option value="" disabled>
-                Choose one
-              </option>
-              {COUNTRIES.map((c) => (
-                <option key={c.english}>{c.english}</option>
+            <label htmlFor="pick">{phrase.pick.label}</label>
+            <select
+              id="pick"
+              value={choice ?? phrase.pick.first ?? ""}
+              onChange={(e) => {
+                onChoice(e.target.value);
+                void hear(hanziOf(filled(phrase, e.target.value).words));
+              }}
+            >
+              {!phrase.pick.first && (
+                <option value="" disabled>
+                  Choose one
+                </option>
+              )}
+              {phrase.pick.choices.map((c) => (
+                <option key={c.label}>{c.label}</option>
               ))}
             </select>
           </p>
         )}
-        {voice === "none" ? (
-          <p className="notice">
-            This device has no Chinese voice, so there’s no sound to copy yet. Try Chrome or Edge, or add Chinese in your
-            device’s text-to-speech settings.
-          </p>
+        {canSay ? (
+          <>
+            <div className="actions">
+              <button type="button" className="plain" onClick={() => hear(text)}>
+                Hear it
+              </button>
+              <button type="button" className="plain" onClick={() => hear(text, true)}>
+                Hear it slowly
+              </button>
+            </div>
+            <div className="turn" role="status">
+              {cue === "turn" && (
+                <>
+                  <strong>Your turn. Say it out loud.</strong>
+                  <span key={text} className="turn-line" style={{ animationDuration: `${yourTurn}ms` }} />
+                </>
+              )}
+              {cue === "after" && <span>Hear it again and compare, or move on.</span>}
+            </div>
+          </>
         ) : (
-          <div className="actions">
-            <button type="button" className="plain" disabled={voice !== "ready"} onClick={() => say(text)}>
-              Hear it
-            </button>
-            <button type="button" className="plain" disabled={voice !== "ready"} onClick={() => say(text, true)}>
-              Hear it slowly
-            </button>
-          </div>
+          <p className="notice">
+            There’s no sound for this one on your device. Try Chrome or Edge, or add Chinese in your device’s text-to-speech
+            settings.
+          </p>
         )}
         <p className="note">{phrase.note}</p>
         <div className="actions end">
           <button type="button" className="go" onClick={onNext}>
             {next}
           </button>
-          {onBack && (
-            <button type="button" className="quiet" onClick={onBack}>
-              Back
-            </button>
-          )}
+          {back}
         </div>
       </div>
     </>

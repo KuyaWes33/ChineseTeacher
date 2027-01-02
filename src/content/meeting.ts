@@ -1,3 +1,4 @@
+import { COUNTRY_CHOICES } from "./countries";
 import type { Lesson, Syllable, Word } from "./types";
 import type { Tone } from "../tone/shapes";
 
@@ -71,7 +72,7 @@ export const meeting: Lesson = {
         word("人", "rén", [2], "person"),
       ],
       note: "It’s the same pattern as the question: swap “which country” for your own.",
-      pickCountry: true,
+      pick: { label: "Your country", choices: COUNTRY_CHOICES },
     },
     {
       id: "goodbye",
@@ -129,12 +130,6 @@ export const meeting: Lesson = {
       why: "They’re saying goodbye, so say zàijiàn back.",
     },
   ],
+  pretend: "Pretend you’ve just met {her} at a party.",
+  done: "You can now greet someone, swap names, and say where you’re from. Try it on a real person today, even just nǐ hǎo.",
 };
-
-/** The other situations, in the order they will be written. */
-export const COMING = [
-  { title: "Ordering food", about: "Ask for dishes, drinks and the bill" },
-  { title: "Getting around", about: "Ask the way, take a taxi, catch a train" },
-  { title: "Shopping", about: "Ask prices, sizes and for a better deal" },
-  { title: "Small talk", about: "Chat about family, work and the weather" },
-];

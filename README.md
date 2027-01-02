@@ -35,21 +35,26 @@ GitHub Pages can't keep a key private, so the Talk tab is left out there. It nee
 | `npm test` | Checks the lesson content, the server and the call code |
 | `npm run build` | Builds the site into `dist` |
 | `npx vite build --mode page` | Builds one self-contained HTML file into `dist-page` |
+| `npm run voice` | Records any lesson lines that have no recording yet. Needs `GEMINI_API_KEY` in your terminal, and ffmpeg |
 | `npm run fonts` | Rebuilds the small font files. Run it after adding new Chinese text to `src/content` |
 
 ## Where things are
 
-- `src/content`: lessons. `meeting.ts` is "Meeting someone".
+- `src/content`: lessons (`meeting.ts`, `ordering.ts`) and `proverbs.ts`. After adding Chinese, run `npm run voice`, `npm run fonts` and `npm test`. A lesson with a call also needs a scene with the same id in `api/talk.ts`.
+- `src/ui/drawings.tsx`: the pen drawings, one for each story picture and proverb.
+- `public/voice`: the recordings. They are computer-made with Gemini, not a real person.
 - `src/tone`: the shapes of the four tones, and finding the pitch of a voice so the call can draw it.
 - `api/talk.ts`: the small server behind the Talk tab. It holds the key, checks the access code and asks Gemini. Xiǎo Lín's instructions are here. Every file in `api` is published as a web address, so keep tests and helpers out of it.
 - `src/talk`: the live call (`call.ts`), sound conversion, and turning replies into pinyin and tones.
-- `src/audio`: the microphone, and the voice that reads phrases (the device's own Mandarin voice for now).
+- `src/audio`: the microphone, and playing the recordings (`say.ts`). Lines without one, such as what the AI partner writes, use the device's own Mandarin voice.
 - `src/ui`: screens.
 
 ## Design rules
 
 - It looks like a Chinese school exercise book, and each ink has one meaning: **printed green is the model, blue pen is the learner, red pen is the teacher.**
 - Tones are drawn as pitch shapes, not colour-coded.
+- Learners guess before they hear, and get a turn to speak after.
+- Proverbs are real, well-known ones, written by hand. An AI can invent sayings nobody has ever said.
 - No streaks. Red flowers only add up and are never taken away.
 - Only the Talk tab uses the microphone, and it says where the sound goes first.
 

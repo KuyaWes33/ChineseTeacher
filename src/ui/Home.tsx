@@ -1,16 +1,23 @@
-import { useVoice } from "../audio/say";
-import { COMING, meeting } from "../content/meeting";
+import { COMING, LESSONS } from "../content/lessons";
+import { todays } from "../content/proverbs";
+import type { Lesson } from "../content/types";
 import type { Progress } from "../progress";
 import { Flower } from "./marks";
+import { Squares } from "./ProverbView";
 import { Staff } from "./Staff";
 
 const BOXES = 10;
 
-export function Home({ progress, onStart, onPractise }: { progress: Progress; onStart: () => void; onPractise: () => void }) {
-  const voice = useVoice();
+type Props = { progress: Progress; onStart: (lesson: Lesson) => void; onPractise: () => void; onProverb: (id: string) => void };
+
+export function Home({ progress, onStart, onPractise, onProverb }: Props) {
   const flowers = progress.flowers.length;
   const boxes = Math.max(BOXES, Math.ceil((flowers + 1) / 5) * 5);
   const again = progress.again.length;
+  const finished = (l: Lesson) => progress.flowers.some((f) => f.lesson === l.id);
+  const open = LESSONS.find((l) => l.id === progress.place?.lesson);
+  const next = open ?? LESSONS.find((l) => !finished(l)) ?? LESSONS[0];
+  const proverb = todays();
 
   return (
     <main className="home">
@@ -19,10 +26,10 @@ export function Home({ progress, onStart, onPractise }: { progress: Progress; on
           <h1>Chinese Teacher</h1>
           <p>Short phrases for real conversations. Hear them, say them out loud, and get used to answering.</p>
         </div>
-        <Staff words={meeting.phrases[0].words} canPlay={voice === "ready"} showMeanings={false} draw />
+        <Staff words={LESSONS[0].phrases[0].words} showMeanings={false} draw />
         <div className="cover-text">
-          <button type="button" className="go" onClick={onStart}>
-            {progress.place ? "Carry on with" : flowers ? "Repeat" : "Start"} “{meeting.title}”
+          <button type="button" className="go" onClick={() => onStart(next)}>
+            {open ? "Carry on with" : finished(next) ? "Repeat" : "Start"} “{next.title}”
           </button>
         </div>
       </section>
@@ -41,12 +48,15 @@ export function Home({ progress, onStart, onPractise }: { progress: Progress; on
         <section>
           <h2>Lessons</h2>
           <ul className="contents">
-            <li>
-              <button type="button" onClick={onStart}>
-                <strong>{meeting.title}</strong>
-                <span>{meeting.about}</span>
-              </button>
-            </li>
+            {LESSONS.map((l) => (
+              <li key={l.id}>
+                <button type="button" onClick={() => onStart(l)}>
+                  <strong>{l.title}</strong>
+                  <span>{l.about}</span>
+                  {finished(l) && <Flower />}
+                </button>
+              </li>
+            ))}
             {COMING.map((c) => (
               <li key={c.title} className="later">
                 <strong>{c.title}</strong>
@@ -54,6 +64,14 @@ export function Home({ progress, onStart, onPractise }: { progress: Progress; on
               </li>
             ))}
           </ul>
+        </section>
+
+        <section className="keep">
+          <h2>Today’s proverb</h2>
+          <Squares proverb={proverb} />
+          <button type="button" className="plain" onClick={() => onProverb(proverb.id)}>
+            Find out what it means
+          </button>
         </section>
 
         <section>

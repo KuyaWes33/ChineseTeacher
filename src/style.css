@@ -702,3 +702,302 @@ button.word:hover {
     }
   }
 }
+
+/* Pen drawings */
+.drawing {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+.drawing * {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.drawing path,
+.drawing circle,
+.drawing ellipse {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 3.4;
+}
+.drawing .thin path,
+.drawing path.thin {
+  stroke-width: 2;
+}
+.drawing path.w,
+.drawing circle.w,
+.drawing ellipse.w {
+  fill: var(--paper);
+}
+.drawing path.g {
+  fill: #cfe9dc;
+}
+.drawing path.hair,
+.drawing path.ink,
+.drawing circle.ink,
+.drawing ellipse.ink {
+  fill: var(--text);
+}
+.drawing path.r {
+  fill: #dd3127;
+}
+.drawing path.hot {
+  fill: #f6b3a8;
+}
+.drawing path.tongue {
+  fill: #f0857b;
+  stroke-width: 2.4;
+}
+.drawing path.body {
+  stroke-width: 27;
+}
+.drawing path.bodyin {
+  stroke: #cfe9dc;
+  stroke-width: 20;
+}
+.drawing path.you {
+  stroke: var(--pen);
+}
+.drawing .sign {
+  fill: var(--text);
+  font: 19px WenKai, serif;
+  text-anchor: middle;
+}
+
+/* Each syllable lights up as it is spoken. */
+.syllable {
+  border-radius: 5px;
+}
+.syllable.lit,
+.pieces .lit {
+  background: #cfe9dc;
+}
+.cover .syllable.lit {
+  background: var(--cover-deep);
+}
+.model {
+  transition: stroke 0.12s;
+}
+.lit .model {
+  stroke: var(--cover);
+}
+
+/* Your turn: a blue line draws itself for as long as you have. */
+.turn {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-height: 44px;
+  color: var(--pen);
+}
+.turn-line {
+  display: block;
+  width: min(100%, 320px);
+  height: 5px;
+  border-radius: 3px;
+  background: var(--pen);
+  transform-origin: left;
+  animation: run-out linear both;
+}
+@keyframes run-out {
+  from {
+    transform: scaleX(0);
+  }
+}
+.guess {
+  min-height: 46vh;
+  align-content: center;
+}
+
+/* The opening story */
+.story {
+  display: grid;
+  gap: 8px;
+  padding-inline: var(--gutter);
+}
+.story-picture .soft {
+  margin-bottom: 10px;
+}
+.story-picture .drawing {
+  max-width: 460px;
+  margin-block: 6px 2px;
+  border: 1.5px solid var(--print);
+  border-radius: 4px;
+}
+.script li + li {
+  border-top: 1.5px solid var(--line);
+}
+.script button {
+  display: grid;
+  grid-template-columns: 4.2em 1fr;
+  align-items: end;
+  column-gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  color: var(--text);
+}
+.script button:hover:not(:disabled) {
+  background: #eef2ff;
+}
+.who {
+  align-self: center;
+  grid-row: span 2;
+  font-size: 15px;
+  color: var(--text-soft);
+}
+.you-line .who,
+.you-line .hanzi {
+  color: var(--pen);
+}
+.script-words {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+.script-word {
+  display: flex;
+}
+.script .syllable {
+  padding-inline: 3px;
+}
+.script .pinyin {
+  font-size: 15px;
+  line-height: 1.2;
+}
+.script .hanzi {
+  font-size: 32px;
+  line-height: 1.15;
+}
+.said-english {
+  padding-inline-start: 3px;
+  color: var(--text-soft);
+}
+.unsaid {
+  visibility: hidden;
+}
+
+/* Proverbs, on the squared paper children practise characters on */
+.squares {
+  --box: min(calc((100vw - 2 * var(--gutter)) / var(--n)), var(--most, 104px));
+  display: grid;
+  gap: 10px;
+  justify-content: start;
+}
+.squares-row {
+  display: flex;
+}
+.squares .syllable {
+  width: var(--box);
+  border-radius: 0;
+}
+.squares .pinyin {
+  font-size: clamp(14px, calc(var(--box) * 0.27), 22px);
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.squares .hanzi {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  margin-inline-end: -1.5px;
+  border: 1.5px solid var(--print);
+  background: repeating-linear-gradient(90deg, var(--line) 0 5px, transparent 5px 10px) 0 50% / 100% 1px no-repeat,
+    repeating-linear-gradient(var(--line) 0 5px, transparent 5px 10px) 50% 0 / 1px 100% no-repeat;
+  font-size: calc(var(--box) * 0.74);
+  font-weight: 400;
+  line-height: 1;
+}
+.squares .syllable + .syllable .hanzi {
+  border-inline-start: 0;
+}
+.keep .squares {
+  --most: 72px;
+  margin-block: 12px 18px;
+}
+.contents li {
+  position: relative;
+}
+.contents li:has(.flower) button {
+  padding-inline-end: 46px;
+}
+.contents .flower {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 16px;
+  width: 34px;
+}
+.proverb {
+  display: grid;
+  gap: 24px;
+  padding-inline: var(--gutter);
+}
+.proverb-picture .drawing {
+  max-width: 250px;
+  margin-inline: auto;
+}
+.proverb-words {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+.proverb-words p {
+  max-width: 56ch;
+}
+.pieces {
+  border-top: 1.5px solid var(--line);
+}
+.pieces button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 1.5px solid var(--line);
+  background: none;
+  text-align: start;
+  color: var(--text);
+}
+.pieces button:hover:not(:disabled) {
+  background: #eef2ff;
+}
+.pieces .hanzi {
+  font-size: 26px;
+  line-height: 1.3;
+}
+.meaning-of {
+  display: grid;
+  gap: 18px;
+}
+.meaning-of h2 {
+  font-size: 20px;
+  line-height: 1.3;
+}
+.meaning-of h2:focus {
+  outline: none;
+}
+@media (min-width: 900px) {
+  .story,
+  .proverb {
+    --gutter: max(5vw, calc((100vw - 1000px) / 2));
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+  }
+  .proverb-picture .drawing {
+    max-width: 440px;
+  }
+  .squares {
+    --box: min(calc(476px / var(--n)), var(--most, 104px));
+  }
+  .keep .squares {
+    --most: 72px;
+    --box: min(calc((45vw - 2 * var(--gutter)) / var(--n)), 72px);
+  }
+}

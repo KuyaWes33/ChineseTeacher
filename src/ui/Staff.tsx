@@ -1,6 +1,7 @@
 import { shapeFor, type Tone } from "../tone/shapes";
-import type { Word } from "../content/types";
-import { say } from "../audio/say";
+import { hanziOf, type Word } from "../content/types";
+import { lineId } from "../audio/lines";
+import { say, useCanSay, useSpeaking } from "../audio/say";
 
 type Point = { x: number; y: number };
 
@@ -26,13 +27,13 @@ const model = (tones: Tone[], i: number): Point[] => {
   return shape.map((y, k) => ({ x: from + ((to - from) * k) / (shape.length - 1), y }));
 };
 
-type Props = { words: Word[]; canPlay: boolean; showMeanings?: boolean; draw?: boolean };
+type Props = { words: Word[]; showMeanings?: boolean; draw?: boolean };
 
 /**
  * The five printed lines teachers use for tones, with each syllable in its own column:
- * the green shape shows how the voice moves.
+ * the green shape shows how the voice moves, and each one lights up as it is spoken.
  */
-export function Staff({ words, canPlay, showMeanings = true, draw = false }: Props) {
+export function Staff({ words, showMeanings = true, draw = false }: Props) {
   const columns = words.flatMap((w) => (w.blank || w.name ? [null] : w.syllables));
   // A blank breaks the phrase, so tones on either side of it don't affect each other.
   const tones = columns.map((c) => c?.tone ?? null);
@@ -41,6 +42,10 @@ export function Staff({ words, canPlay, showMeanings = true, draw = false }: Pro
     const next = tones[i + 1];
     return model(next ? [t, next] : [t], 0);
   });
+  const speaking = useSpeaking();
+  const whole = speaking?.id === lineId(hanziOf(words)) ? speaking.syllable : null;
+  /** How many spoken syllables come before each column, since blanks are silent. */
+  const spokenAt = columns.map((c, i) => (c ? columns.slice(0, i).filter(Boolean).length : -1));
   let col = 1;
 
   return (
@@ -52,7 +57,7 @@ export function Staff({ words, canPlay, showMeanings = true, draw = false }: Pro
               <svg
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
-                className={draw ? "drawn" : undefined}
+                className={[draw && "drawn", whole === spokenAt[i] && "lit"].filter(Boolean).join(" ") || undefined}
                 style={draw ? { animationDelay: `${0.25 + i * 0.55}s` } : undefined}
               >
                 <path className="model" d={curve(spoken[i]!)} />
@@ -63,41 +68,49 @@ export function Staff({ words, canPlay, showMeanings = true, draw = false }: Pro
       </div>
       <div className="staff-row staff-words">
         {words.map((w, i) => {
-          const span = w.blank || w.name ? 1 : w.syllables.length;
           const start = col;
-          col += span;
-          const inside = (
-            <>
-              {w.blank ? (
-                <span className="blank" />
-              ) : w.name ? (
-                <span className="name">{w.name}</span>
-              ) : (
-                w.syllables.map((s, k) => (
-                  <span className="syllable" key={k}>
-                    <span className="pinyin">{s.pinyin}</span>
-                    <span className="hanzi" lang="zh-Hans">
-                      {s.hanzi}
-                    </span>
-                  </span>
-                ))
-              )}
-              {showMeanings && <span className="meaning">{w.meaning}</span>}
-            </>
-          );
-          const style = { gridColumn: `${start} / span ${span}`, "--span": span } as React.CSSProperties;
-          const text = w.syllables.map((s) => s.hanzi).join("");
-          return canPlay && w.syllables.length ? (
-            <button key={i} type="button" className="word" style={style} onClick={() => say(text, true)} title="Hear this word">
-              {inside}
-            </button>
-          ) : (
-            <div key={i} className="word" style={style}>
-              {inside}
-            </div>
-          );
+          col += w.blank || w.name ? 1 : w.syllables.length;
+          const before = w.syllables.length ? spokenAt[start - 1] : 0;
+          return <WordCell key={i} word={w} start={start} lit={whole === null ? null : whole - before} showMeaning={showMeanings} />;
         })}
       </div>
+    </div>
+  );
+}
+
+function WordCell({ word: w, start, lit, showMeaning }: { word: Word; start: number; lit: number | null; showMeaning: boolean }) {
+  const text = hanziOf([w]);
+  const canSay = useCanSay(text);
+  const speaking = useSpeaking();
+  const on = lit ?? (text && speaking?.id === lineId(text) ? speaking.syllable : null);
+  const span = w.blank || w.name ? 1 : w.syllables.length;
+  const style = { gridColumn: `${start} / span ${span}`, "--span": span } as React.CSSProperties;
+  const inside = (
+    <>
+      {w.blank ? (
+        <span className="blank" />
+      ) : w.name ? (
+        <span className="name">{w.name}</span>
+      ) : (
+        w.syllables.map((s, k) => (
+          <span className={on === k ? "syllable lit" : "syllable"} key={k}>
+            <span className="pinyin">{s.pinyin}</span>
+            <span className="hanzi" lang="zh-Hans">
+              {s.hanzi}
+            </span>
+          </span>
+        ))
+      )}
+      {showMeaning && <span className="meaning">{w.meaning}</span>}
+    </>
+  );
+  return canSay && text ? (
+    <button type="button" className="word" style={style} onClick={() => void say(text, true)} title="Hear this word">
+      {inside}
+    </button>
+  ) : (
+    <div className="word" style={style}>
+      {inside}
     </div>
   );
 }
