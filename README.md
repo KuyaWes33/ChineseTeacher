@@ -24,6 +24,12 @@ ACCESS_CODE=a long code only you and your learners know
 
 Online, put the same two names in your host's private environment variables. `vercel.json` is set up for [Vercel](https://vercel.com). Never put the key in any other file.
 
+### Put it online with GitHub Pages
+
+`.github/workflows/pages.yml` builds and publishes the app on every push. In the repository's Settings, under Pages, set Source to **GitHub Actions**. "Deploy from a branch" publishes the unbuilt code, which shows a blank page.
+
+GitHub Pages can't keep a key private, so the Talk tab is left out there. It needs a host that runs `api/talk.ts`.
+
 | Command | What it does |
 | --- | --- |
 | `npm test` | Checks the tone checker and the lesson content |

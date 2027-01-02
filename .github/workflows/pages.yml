@@ -1,0 +1,35 @@
+# Builds the app and publishes it on GitHub Pages.
+# Needs Settings > Pages > Source set to "GitHub Actions".
+name: Publish to GitHub Pages
+on:
+  push:
+    branches: [main, claude/gallant-albattani-si7ghy]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: publish-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # GitHub Pages has no server, so this is the version without the Talk tab.
+      - run: npx vite build --mode page
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist-page
+      - id: deploy
+        uses: actions/deploy-pages@v5
