@@ -77,12 +77,13 @@ export function ProverbView({ start, progress, update, onClose }: Props) {
     setTold(true);
     update((p) => ({ ...p, proverbs: [...p.proverbs.filter((x) => x !== id), id] }));
   }
-  function bringAnother() {
-    const next = another(id, progress.proverbs);
+  function open(next: Proverb) {
     setId(next.id);
     setTold(false);
+    window.scrollTo(0, 0);
     void say(wholeOf(next));
   }
+  const bringAnother = () => open(another(id, progress.proverbs));
 
   return (
     <main className="lesson">
@@ -161,6 +162,22 @@ export function ProverbView({ start, progress, update, onClose }: Props) {
             </>
           )}
         </div>
+        <section className="proverb-list">
+          <h2>All the proverbs</h2>
+          <ul>
+            {PROVERBS.map((p) => (
+              <li key={p.id}>
+                <button type="button" aria-current={p.id === id || undefined} onClick={() => open(p)}>
+                  <span className="hanzi" lang="zh-Hans">
+                    {wholeOf(p)}
+                  </span>
+                  <span className="pinyin">{p.lines.map(pinyinOf).join(", ")}</span>
+                  <span>{progress.proverbs.includes(p.id) ? p.means : "Not read yet"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </main>
   );

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST, type Reply } from "../../api/talk";
+import { LESSONS } from "../content/lessons";
 
 const reply: Reply = { heard: "你好", fix: null, chinese: "你好！", english: "Hello!", aside: "Hi there!", over: false };
 const gemini = (r: unknown) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(r) }] } }] });
@@ -83,6 +84,11 @@ it("sends the recording, and shows typed words back exactly as typed", async () 
   await ask({ scene: "meeting", turns, audio: "UklGRg==" });
   expect(String(fetched.mock.calls[0][1]?.body)).toContain('"data":"UklGRg=="');
   expect((await (await ask({ scene: "meeting", turns, text: "我叫Sam" })).json()).heard).toBe("我叫Sam");
+});
+
+it("has a scene to act out for every lesson", async () => {
+  fetched.mockImplementation(async () => Response.json({ name: "auth_tokens/abc" }));
+  for (const l of LESSONS) expect((await ask({ want: "call", scene: l.id })).status, l.id).toBe(200);
 });
 
 it("plays the scene of the lesson it was called from", async () => {

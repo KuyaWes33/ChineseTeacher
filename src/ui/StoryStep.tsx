@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { lineId } from "../audio/lines";
 import { hush, say, useSpeaking } from "../audio/say";
-import { hanziOf, type Lesson, type Scene } from "../content/types";
+import { hanziOf, type Actor, type Lesson, type Scene } from "../content/types";
 import { Drawing } from "./drawings";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const WHO = { you: "You", waiter: "Waiter" };
+const WHO: Record<Actor, string> = { you: "You", waiter: "Waiter", auntie: "Auntie", driver: "Driver", seller: "Seller" };
 
 /** A lesson's opening story, told one picture at a time. */
 export function StoryStep({ story, next, onNext }: { story: NonNullable<Lesson["story"]>; next: string; onNext: () => void }) {

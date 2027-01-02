@@ -1,4 +1,4 @@
-import { COMING, LESSONS } from "../content/lessons";
+import { LESSONS } from "../content/lessons";
 import { todays } from "../content/proverbs";
 import type { Lesson } from "../content/types";
 import type { Progress } from "../progress";
@@ -55,12 +55,6 @@ export function Home({ progress, onStart, onPractise, onProverb }: Props) {
                   <span>{l.about}</span>
                   {finished(l) && <Flower />}
                 </button>
-              </li>
-            ))}
-            {COMING.map((c) => (
-              <li key={c.title} className="later">
-                <strong>{c.title}</strong>
-                <span>{c.about}. Not written yet.</span>
               </li>
             ))}
           </ul>

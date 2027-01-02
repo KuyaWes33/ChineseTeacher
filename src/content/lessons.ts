@@ -1,12 +1,9 @@
+import { around } from "./around";
 import { meeting } from "./meeting";
 import { ordering } from "./ordering";
+import { shopping } from "./shopping";
+import { smalltalk } from "./smalltalk";
 
-export const LESSONS = [meeting, ordering];
+/** In the order learners meet them. */
+export const LESSONS = [meeting, ordering, around, shopping, smalltalk];
 export const ALL_PHRASES = LESSONS.flatMap((l) => l.phrases);
-
-/** The other situations, in the order they will be written. */
-export const COMING = [
-  { title: "Getting around", about: "Ask the way, take a taxi, catch a train" },
-  { title: "Shopping", about: "Ask prices, sizes and for a better deal" },
-  { title: "Small talk", about: "Chat about family, work and the weather" },
-];

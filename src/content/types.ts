@@ -1,4 +1,5 @@
 import type { Tone } from "../tone/shapes";
+import { asSpoken } from "./build";
 
 /** `tone` is the tone as spoken in this phrase, which can differ from the written mark. */
 export type Syllable = { hanzi: string; pinyin: string; tone: Tone };
@@ -28,8 +29,11 @@ export type Check = {
   why: string;
 };
 
+/** Who speaks in the stories. The same few people turn up in several lessons. */
+export type Actor = "you" | "waiter" | "auntie" | "driver" | "seller";
+
 /** One picture of a lesson's opening story, and what is said in it. */
-export type Scene = { picture: string; lines: { who: "you" | "waiter"; english: string; words: Word[] }[]; note?: string };
+export type Scene = { picture: string; lines: { who: Actor; english: string; words: Word[] }[]; note?: string };
 
 export type Lesson = {
   id: string;
@@ -65,5 +69,5 @@ export const pinyinOf = (words: Word[]) =>
 export function filled(phrase: Phrase, label: string | null): { english: string; words: Word[] } {
   const choice = phrase.pick?.choices.find((c) => c.label === (label ?? phrase.pick?.first));
   if (!choice) return phrase;
-  return { english: choice.english, words: phrase.words.flatMap((w) => (w.blank ? choice.words : [w])) };
+  return { english: choice.english, words: asSpoken(phrase.words.flatMap((w) => (w.blank ? choice.words : [w]))) };
 }

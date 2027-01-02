@@ -22,6 +22,9 @@ export function line(...pieces: string[]): Word[] {
   return asSpoken(words);
 }
 
+/** A gap in a phrase, where learners put something of their own. */
+export const blank = (meaning: string): Word => ({ syllables: [], meaning, blank: true });
+
 export function asSpoken(words: Word[]): Word[] {
   const all = words.flatMap((w): (Syllable | null)[] => (w.syllables.length ? w.syllables : [null]));
   let i = 0;

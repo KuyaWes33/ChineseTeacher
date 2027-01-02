@@ -1,7 +1,5 @@
-import { line } from "./build";
+import { blank, line } from "./build";
 import type { Lesson } from "./types";
-
-const blank = (meaning: string) => ({ syllables: [], meaning, blank: true });
 
 export const ordering: Lesson = {
   id: "ordering",

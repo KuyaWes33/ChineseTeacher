@@ -35,13 +35,13 @@ GitHub Pages can't keep a key private, so the Talk tab is left out there. It nee
 | `npm test` | Checks the lesson content, the server and the call code |
 | `npm run build` | Builds the site into `dist` |
 | `npx vite build --mode page` | Builds one self-contained HTML file into `dist-page` |
-| `npm run voice` | Records any lesson lines that have no recording yet. Needs `GEMINI_API_KEY` in your terminal, and ffmpeg |
+| `npm run voice` | Records any lesson lines that have no recording yet. Needs `GEMINI_API_KEY` in your terminal, and ffmpeg. If the day's free allowance runs out, set `VOICE_MODEL=gemini-3.1-flash-tts-preview`, which has its own |
 | `npm run fonts` | Rebuilds the small font files. Run it after adding new Chinese text to `src/content` |
 
 ## Where things are
 
-- `src/content`: lessons (`meeting.ts`, `ordering.ts`) and `proverbs.ts`. After adding Chinese, run `npm run voice`, `npm run fonts` and `npm test`. A lesson with a call also needs a scene with the same id in `api/talk.ts`.
-- `src/ui/drawings.tsx`: the pen drawings, one for each story picture and proverb.
+- `src/content`: one file per lesson, listed in order in `lessons.ts`, and `proverbs.ts`. After adding Chinese, run `npm run voice`, `npm run fonts` and `npm test`. A lesson with a call also needs a scene with the same id in `api/talk.ts`.
+- `src/ui/drawings.tsx`: the pen drawings, one for each story picture and proverb. The people in them are in `people.tsx`.
 - `public/voice`: the recordings. They are computer-made with Gemini, not a real person.
 - `src/tone`: the shapes of the four tones, and finding the pitch of a voice so the call can draw it.
 - `api/talk.ts`: the small server behind the Talk tab. It holds the key, checks the access code and asks Gemini. Xiǎo Lín's instructions are here. Every file in `api` is published as a web address, so keep tests and helpers out of it.

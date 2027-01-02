@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { SceneId } from "../../api/talk";
 import { ALL_PHRASES } from "../content/lessons";
 import { PROVERBS } from "../content/proverbs";
-import { hanziOf, pinyinOf, type Lesson } from "../content/types";
+import { filled, hanziOf, pinyinOf, type Lesson } from "../content/types";
 import type { Progress, Stage } from "../progress";
 import { CheckStep } from "./CheckStep";
 import { Flower } from "./marks";
@@ -139,12 +139,10 @@ export function LessonView({ lesson, only, progress, update, onClose, onProverb 
 }
 
 function Done({ lesson, missed, practice, flowers, onClose, onProverb }: Pick<Props, "lesson" | "onClose" | "onProverb"> & { missed: string[]; practice: boolean; flowers: number }) {
-  const items = ALL_PHRASES.filter((p) => missed.includes(p.id)).map((p) => ({
-    id: p.id,
-    hanzi: p.words.map((w) => (w.blank ? "…" : hanziOf([w]))).join(""),
-    says: pinyinOf(p.words),
-    means: p.english,
-  }));
+  const items = ALL_PHRASES.filter((p) => missed.includes(p.id)).map((p) => {
+    const { words, english } = p.pick?.first ? filled(p, null) : p;
+    return { id: p.id, hanzi: words.map((w) => (w.blank ? "…" : hanziOf([w]))).join(""), says: pinyinOf(words), means: english };
+  });
   const saying = practice ? undefined : PROVERBS.find((p) => p.id === lesson.saying);
   return (
     <div className="column done">

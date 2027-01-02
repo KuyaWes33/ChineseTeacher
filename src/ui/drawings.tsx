@@ -1,116 +1,7 @@
 import type { ReactNode } from "react";
+import { Auntie, Bowl, Chilli, Driver, PandaHat, Seller, Steam, Sun, Table, Traveller, Waiter } from "./people";
 
-// Pen drawings, like the ones in the margin of an exercise book. Classes set the ink:
-// plain lines are black pen, .g is printed green, .w is paper, .r is for chilli only.
-
-const Steam = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`} className="thin">
-    <path d="M-14 0c-7-9 6-14 0-25M0-3c-7-9 7-15 0-28M14 0c-7-9 6-14 0-25" />
-  </g>
-);
-
-const Chilli = ({ x, y, r = 0, s = 1 }: { x: number; y: number; r?: number; s?: number }) => (
-  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}>
-    <path className="r" d="M0 0c8-3 13 3 11 13-1 9-6 17-15 22 3-9 1-14-1-21C-7 7-5 2 0 0Z" />
-    <path d="M1 0c0-4 2-7 6-8" />
-  </g>
-);
-
-const Bowl = ({ x, y, hot = false, s = 1 }: { x: number; y: number; hot?: boolean; s?: number }) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`}>
-    {hot && (
-      <>
-        <Chilli x={-16} y={4} r={128} />
-        <Chilli x={4} y={6} r={178} s={1.1} />
-        <Chilli x={22} y={4} r={-122} />
-      </>
-    )}
-    {!hot && <path className="w" d="M-38 1c2-16 14-17 20-10 4-12 20-12 24-1 7-8 28-6 31 11" />}
-    {!hot && <path className="thin" d="M-28 0c3-9 9-10 14-4M-8-2c2-10 12-11 16-2M14-2c5-7 14-5 15 3" />}
-    <path className="w" d="M-48 0h96c-1 25-14 38-27 43h-42C-34 38-47 25-48 0Z" />
-    <path className="g" d="M-45 9h90c-1 4-2 7-3 10h-84c-1-3-2-6-3-10Z" />
-    <path d="M-48 0h96c-1 25-14 38-27 43h-42C-34 38-47 25-48 0Z" />
-    <path className="w" d="M-20 43h40l-2 7h-36Z" />
-  </g>
-);
-
-type Mood = "happy" | "sure" | "burning" | "shocked" | "bliss";
-const FACES: Record<Mood, ReactNode> = {
-  happy: (
-    <>
-      <path d="M-15-3c1-6 8-6 9 0M8-3c1-6 8-6 9 0" />
-      <path className="w" d="M-9 11c6 3 14 3 20 0-1 9-6 12-10 12s-9-3-10-12Z" />
-    </>
-  ),
-  sure: (
-    <>
-      <circle className="ink" cx="-10" cy="-3" r="2.6" />
-      <circle className="ink" cx="13" cy="-3" r="2.6" />
-      <path d="M-17-13c4-3 9-3 12 0M7-15c4-3 9-2 12 2M-5 13c6 5 14 3 18-4" />
-    </>
-  ),
-  burning: (
-    <>
-      <path d="M-18-8l11 5-11 5M21-8L10-3l11 5" />
-      <path className="ink" d="M-9 11c6-5 15-5 21 0 3 9-2 17-10 17s-14-8-11-17Z" />
-      <path className="tongue" d="M-5 22c4-5 10-5 14-1 1 10-1 17-6 17s-9-6-8-16Z" />
-      <path className="thin" d="M-24 6c-4 6-4 9-1 10s5-3 1-10ZM27 6c-4 6-4 9-1 10s5-3 1-10Z" />
-    </>
-  ),
-  shocked: (
-    <>
-      <circle className="w" cx="-10" cy="-4" r="6.5" />
-      <circle className="w" cx="13" cy="-4" r="6.5" />
-      <circle className="ink" cx="-10" cy="-4" r="1.8" />
-      <circle className="ink" cx="13" cy="-4" r="1.8" />
-      <path d="M-18-17c3-4 8-5 11-3M11-20c4-2 9-1 11 3" />
-      <ellipse className="ink" cx="2" cy="16" rx="5" ry="7" />
-    </>
-  ),
-  bliss: (
-    <>
-      <path d="M-17-4c2 5 9 5 11 0M8-4c2 5 9 5 11 0" />
-      <path d="M-8 9c2 7 16 8 20-1" />
-      <path className="g" d="M-22 5a5 4 0 1 0 .1 0ZM24 5a5 4 0 1 0 .1 0Z" />
-    </>
-  ),
-};
-
-/** The traveller: bun, scarf and backpack. */
-const Traveller = ({ x, y, mood, children }: { x: number; y: number; mood: Mood; children?: ReactNode }) => (
-  <g transform={`translate(${x} ${y})`}>
-    <path className="g" d="M-52 62c-7 6-8 50-5 68h26V58c-8-2-16-1-21 4Z" />
-    <path className="w" d="M-34 130c-3-38 2-66 20-74h34c20 8 25 36 23 74Z" />
-    <path className="hair" d="M-4-38c-9-15 8-27 18-17 9 8 3 20-6 20" />
-    <path className={mood === "burning" ? "hot" : "w"} d="M-32-2c0-25 15-35 34-35s34 12 34 35-14 41-34 41-34-16-34-41Z" />
-    <path className="hair" d="M-33 5c-6-32 12-49 36-49 26 0 42 19 33 50-1-12-4-20-10-26-14 5-33 4-45-4-7 7-12 17-14 29Z" />
-    {FACES[mood]}
-    <path className="g" d="M-21 43c13 8 33 8 47 0 5 5 5 10 2 15-16 8-36 8-51 0-4-5-3-11 2-15Z" />
-    {children}
-  </g>
-);
-
-/** The waiter: round, short hair, apron and a cloth on the shoulder. */
-const Waiter = ({ x, y, mood, children }: { x: number; y: number; mood: Mood; children?: ReactNode }) => (
-  <g transform={`translate(${x} ${y})`}>
-    <path className="w" d="M-52 130c-4-42 4-72 30-80h48c26 8 34 38 30 80Z" />
-    <path className="g" d="M-24 76h52v54h-52Z" />
-    <path d="M-24 76c-2-10-5-18-10-25M28 76c2-10 5-18 10-25" />
-    <path className="w" d="M-43 0c-7-2-9 12 0 13M46 0c7-2 9 12 0 13" />
-    <path className={mood === "burning" ? "hot" : "w"} d="M-42-2c0-26 18-38 43-38s44 12 44 38c0 31-18 48-44 48S-42 29-42-2Z" />
-    <path className="hair" d="M-43-2c-3-31 16-46 44-46 29 0 49 14 45 46-4-8-7-13-10-20-20 5-48 5-68 0-4 6-8 12-11 20Z" />
-    {FACES[mood]}
-    {children}
-  </g>
-);
-
-const Table = () => (
-  <>
-    <path className="w" d="M-10 214h340v40h-340Z" />
-    <path d="M-10 214h340" />
-    <path className="thin" d="M30 226h60M150 232h80M250 224h40" />
-  </>
-);
+// Pen drawings, like the ones in the margin of an exercise book. people.tsx says what the classes mean.
 
 const STORY: Record<string, ReactNode> = {
   door: (
@@ -192,6 +83,287 @@ const STORY: Record<string, ReactNode> = {
       <Steam x={142} y={164} s={0.8} />
       <path d="M118 166l44-58M126 168l44-54" />
       <path className="thin" d="M282 46l20-16M290 70l24-6M186 44l-14-18" />
+    </>
+  ),
+  ask: (
+    <>
+      <path className="g" d="M-10 196c80-14 240-14 340 0v60H-10Z" />
+      <path className="w" d="M14 30h66v110H14ZM254 20h60v120h-60Z" />
+      <path className="thin" d="M26 46h14v14H26ZM54 46h14v14H54ZM26 76h14v14H26ZM266 36h14v14h-14ZM290 36h14v14h-14ZM266 64h14v14h-14Z" />
+      <Auntie x={232} y={122} mood="happy">
+        <path className="w" d="M34 64c14-4 24-18 30-34l10-16c4-5 9-1 7 4l-5 14c-6 24-20 46-38 50" />
+      </Auntie>
+      <Traveller x={92} y={124} mood="sure" />
+      <path className="w" d="M100 190l26-8 24 8 26-8v42l-26 8-24-8-26 8Z" />
+      <path className="thin" d="M126 182v42M150 190v42M106 204c16-8 24 12 38 0s16 6 26-4" />
+      <path className="w" d="M96 200c8-4 14 0 12 6s-10 8-16 4M180 198c-8-4-14 0-12 6s10 8 16 4" />
+    </>
+  ),
+  far: (
+    <>
+      <path className="g" d="M-10 196c80-14 240-14 340 0v60H-10Z" />
+      <path className="w" d="M14 30h66v110H14ZM254 20h60v120h-60Z" />
+      <path className="thin" d="M26 46h14v14H26ZM54 46h14v14H54ZM26 76h14v14H26ZM266 36h14v14h-14ZM290 36h14v14h-14ZM266 64h14v14h-14Z" />
+      <Auntie x={226} y={122} mood="bliss">
+        <path className="w" d="M36 66c14-6 20-16 20-30-2-8 2-14 8-16 8-2 14 4 12 14-4 24-16 42-36 50M-32 66c-14-6-20-16-20-30 2-8-2-14-8-16-8-2-14 4-12 14 4 24 16 42 36 50" />
+      </Auntie>
+      <Traveller x={88} y={124} mood="happy" />
+      <path className="thin" d="M134 42c6-8 14-8 20 0M140 28c4-6 10-6 14 0M288 84l14-6M292 98h16" />
+    </>
+  ),
+  walk: (
+    <>
+      <path className="g" d="M-10 130c50-40 80-44 120-16 40-40 110-50 220-4v146H-10Z" />
+      <path className="w" d="M100 256c6-40 120-52 116-82-4-22-66-16-62-38 2-12 26-14 40-20l8 2c-10 8-26 10-26 18 2 14 76 8 78 40 2 38-62 48-54 80Z" />
+      <Sun x={272} y={50} />
+      <path className="w" d="M34 72c-16 0-16-20 0-20 4-16 30-14 34-2 18-2 20 22 2 22Z" />
+      <Traveller x={82} y={130} mood="sad" />
+      <path className="you thin" d="M118 84c8-6 12-2 10 6M132 96c8-4 12 0 8 8M114 66c4-8 10-8 12-2" />
+      <path className="w" d="M258 120v-34h40v20h-34v14Z" />
+      <path className="thin" d="M268 96h20" />
+    </>
+  ),
+  taxi: (
+    <>
+      <path className="g" d="M-10 204h340v50H-10Z" />
+      <path className="w" d="M134 36h52v20h-52Z" />
+      <text x="160" y="53" className="sign">出租</text>
+      <path className="w" d="M30 132c8-44 22-72 44-76h172c22 4 36 32 44 76Z" />
+      <path className="g" d="M48 130c6-34 16-56 30-60h74v60ZM168 70h74c14 4 24 26 30 60H168Z" />
+      <clipPath id="windows">
+        <path d="M48 130c6-34 16-56 30-60h74v60ZM168 70h74c14 4 24 26 30 60H168Z" />
+      </clipPath>
+      <g clipPath="url(#windows)">
+        <Driver x={110} y={106} mood="happy" s={0.72} />
+        <g transform="translate(214 108) scale(.72)">
+          <Traveller x={0} y={0} mood="happy" />
+        </g>
+      </g>
+      <path d="M48 130c6-34 16-56 30-60h74v60ZM168 70h74c14 4 24 26 30 60H168Z" />
+      <path className="w" d="M8 196c-4-40 2-60 24-64h256c22 4 28 24 24 64Z" />
+      <path className="g" d="M8 166h304v10H8Z" />
+      <path className="thin" d="M160 132v64M132 146h16M258 146h16" />
+      <circle className="hair" cx="74" cy="198" r="25" />
+      <circle className="w" cx="74" cy="198" r="11" />
+      <circle className="hair" cx="246" cy="198" r="25" />
+      <circle className="w" cx="246" cy="198" r="11" />
+      <path className="w" d="M4 146h16v14H4Z" />
+    </>
+  ),
+  here: (
+    <>
+      <path className="g" d="M-10 200h340v54H-10Z" />
+      <path className="w" d="M130 44h190v156H130Z" />
+      <path className="hair" d="M114 48c30-10 54-22 72-36h78c18 14 42 26 72 36Z" />
+      <path className="w" d="M168 54h114v30H168Z" />
+      <text x="225" y="77" className="sign">火车站</text>
+      <path className="g" d="M150 104h34v96h-34ZM208 104h34v96h-34ZM266 104h34v96h-34Z" />
+      <g transform="translate(12 120) scale(.42)">
+        <path className="w" d="M30 132c8-44 22-72 44-76h172c22 4 36 32 44 76Z" />
+        <path className="g" d="M48 130c6-34 16-56 30-60h74v60ZM168 70h74c14 4 24 26 30 60H168Z" />
+        <path className="w" d="M8 196c-4-40 2-60 24-64h256c22 4 28 24 24 64Z" />
+        <circle className="hair" cx="74" cy="198" r="25" />
+        <circle className="hair" cx="246" cy="198" r="25" />
+        <path className="w" d="M134 34h52v20h-52Z" />
+      </g>
+      <Traveller x={214} y={166} mood="shocked" />
+      <path className="thin" d="M10 224h30M52 224h30M94 224h30" />
+    </>
+  ),
+  station: (
+    <>
+      <path className="g" d="M-10 200h340v54H-10Z" />
+      <path className="w" d="M-10 52h300c24 10 34 40 34 84v36H-10Z" />
+      <path className="g" d="M-10 148h334v12H-10Z" />
+      <path className="g" d="M12 74h44v40H12ZM76 74h44v40H76ZM140 74h44v40h-44ZM204 74h44v40h-44ZM266 74h14c12 8 18 22 20 40h-34Z" />
+      <path d="M-10 190h340M-10 172h340" />
+      <Traveller x={86} y={132} mood="shocked" />
+      <Auntie x={222} y={126} mood="bliss">
+        <path className="w" d="M36 66c14-6 22-18 24-34l2-20c2-6 8-5 8 1l4 18c-2 24-14 42-34 50" />
+        <path className="g" d="M-62 84h34v40h-34Z" />
+        <path d="M-56 84c0-14 22-14 22 0" />
+      </Auntie>
+      <path className="w" d="M128 10h64v26h-64Z" />
+      <text x="160" y="30" className="sign">北京</text>
+    </>
+  ),
+  stall: (
+    <>
+      <path className="w" d="M150 24h160v36c-7 9-20 9-27 0-7 9-19 9-26 0-8 9-20 9-27 0-7 9-20 9-27 0-7 9-19 9-26 0-7 9-20 9-27 0Z" />
+      <path className="g" d="M177 24h26v36c-7 9-19 9-26 0ZM230 24h27v36c-7 9-19 9-27 0ZM283 24h27v36c-7 9-20 9-27 0Z" />
+      <path d="M156 64v150M304 64v150" />
+      <Seller x={236} y={118} mood="sly" />
+      <Traveller x={76} y={116} mood="happy">
+        <path className="w" d="M34 84c12 2 20-2 28-10l12-10c5-3 9 2 5 6l-10 12c-10 12-20 16-34 16" />
+      </Traveller>
+      <path className="w" d="M134 188h184v60H134Z" />
+      <path className="g" d="M134 188h184v12H134Z" />
+      <PandaHat x={170} y={190} s={0.72} />
+      <PandaHat x={286} y={190} s={0.62} />
+    </>
+  ),
+  gasp: (
+    <>
+      <Seller x={234} y={110} mood="happy">
+        <path className="w" d="M-44 70c-12-4-18-16-18-32l-2-20c0-6 7-6 8 0l3 14 2-18c1-6 8-5 8 1v20l6-14c3-5 9-2 7 4l-6 22c0 14 2 20 6 26" />
+      </Seller>
+      <Traveller x={86} y={112} mood="shocked">
+        <path className="w" d="M-34 78c-18 2-24-12-20-30 2-10 8-22 14-26 5-3 9 2 6 7l-8 20c2 8 8 10 14 8M44 78c18 2 24-12 20-30-2-10-8-22-14-26-5-3-9 2-6 7l8 20c-2 8-8 10-14 8" />
+      </Traveller>
+      <path className="thin" d="M24 46L8 32M40 26L32 8M140 46l14-14M124 26l8-18" />
+      <path className="w" d="M-10 200h340v54H-10Z" />
+      <path className="g" d="M-10 200h340v12H-10Z" />
+      <PandaHat x={160} y={204} s={0.9} />
+    </>
+  ),
+  bargain: (
+    <>
+      <Seller x={238} y={106} mood="sad" />
+      <Traveller x={80} y={108} mood="sly">
+        <path className="w" d="M40 78c8-2 13-10 14-20 0-5 0-16 2-21 3-4 7-2 7 3v20c2 15-7 31-22 35" />
+      </Traveller>
+      <path className="w" d="M-10 196h340v58H-10Z" />
+      <path className="g" d="M-10 196h340v12H-10Z" />
+      <PandaHat x={92} y={200} s={0.8} />
+      <path className="w" d="M182 166h72l8 46h-88Z" />
+      <path className="g" d="M192 172h52v12h-52Z" />
+      <path className="thin" d="M192 192h8M208 192h8M224 192h8M240 192h8M190 202h8M207 202h8M224 202h8M242 202h8" />
+      <path className="w" d="M196 158c8-4 16 0 14 8l-4 16M246 158c-8-4-16 0-14 8l4 16" />
+    </>
+  ),
+  leave: (
+    <>
+      <path className="g" d="M-10 206h340v50H-10Z" />
+      <path className="w" d="M204 20h140v34c-8 9-20 9-28 0-8 9-20 9-28 0-8 9-20 9-28 0-8 9-20 9-28 0-8 9-20 9-28 0Z" />
+      <path className="g" d="M232 20h28v34c-8 9-20 9-28 0ZM288 20h28v34c-8 9-20 9-28 0Z" />
+      <Seller x={244} y={118} mood="shocked">
+        <path className="w" d="M-44 66c-20 0-34-6-46-18l-12-8c-5-4-1-9 4-7l16 6c14 8 26 10 40 8" />
+        <PandaHat x={-106} y={56} s={0.62} />
+      </Seller>
+      <Traveller x={66} y={116} mood="sly" />
+      <path className="thin" d="M8 196H-8M14 212H-6M10 180H-6" />
+      <path className="thin" d="M164 78l-10-10M178 66l-4-14" />
+    </>
+  ),
+  bought: (
+    <>
+      <Seller x={236} y={112} mood="happy">
+        <path className="w" d="M-42 78c-14 0-20-10-20-22l-2-18c0-7 9-8 10-1l2 12c8-2 14 2 14 8s-2 12-4 14" />
+      </Seller>
+      <Traveller x={88} y={116} mood="bliss">
+        <PandaHat x={0} y={-4} s={1.05} />
+      </Traveller>
+      <path className="thin" d="M24 50l-12-8M26 74H10M150 46l12-10M150 72h14" />
+      <path className="w" d="M-10 214h340v40H-10Z" />
+      <path className="g" d="M-10 214h340v10H-10Z" />
+    </>
+  ),
+  street: (
+    <>
+      <path className="w" d="M150 30h164v34c-8 9-20 9-27 0-8 9-20 9-28 0-8 9-19 9-27 0-8 9-20 9-27 0-8 9-20 9-28 0-8 9-20 9-27 0Z" />
+      <path className="g" d="M177 30h28v34c-8 9-20 9-28 0ZM232 30h27v34c-8 9-19 9-27 0ZM287 30h27v34c-7 9-19 9-27 0Z" />
+      <Seller x={244} y={124} mood="bliss" />
+      <path className="w" d="M140 196h180v58H140Z" />
+      <PandaHat x={166} y={200} s={0.58} />
+      <PandaHat x={214} y={200} s={0.58} />
+      <PandaHat x={262} y={200} s={0.58} />
+      <PandaHat x={306} y={200} s={0.58} />
+      <path className="w" d="M186 212h92v32h-92Z" />
+      <text x="232" y="235" className="sign">十块！</text>
+      <Traveller x={74} y={120} mood="shocked">
+        <PandaHat x={0} y={-4} s={1.05} />
+      </Traveller>
+    </>
+  ),
+  bench: (
+    <>
+      <path className="g" d="M-10 190c90-10 240-10 340 0v60H-10Z" />
+      <Sun x={160} y={44} />
+      <path className="w" d="M6 158h308v14H6ZM6 182h308v14H6Z" />
+      <Auntie x={230} y={114} mood="happy">
+        <path className="w" d="M34 78c14-2 20-12 22-24" />
+        <path className="g" d="M58 54c-24-8-26-44 0-50 26 6 24 42 0 50Z" />
+        <path className="thin" d="M58 54V8M58 54L46 14M58 54l12-40" />
+      </Auntie>
+      <Traveller x={86} y={118} mood="sad" />
+      <path d="M26 196v40M294 196v40" />
+      <path className="w" d="M6 202h308v14H6Z" />
+    </>
+  ),
+  work: (
+    <>
+      <path className="g" d="M-10 190c90-10 240-10 340 0v60H-10Z" />
+      <path className="w" d="M6 158h308v14H6Z" />
+      <Auntie x={212} y={114} mood="sly" />
+      <Traveller x={86} y={118} mood="happy" />
+      <path d="M26 214v24M294 214v24" />
+      <path className="w" d="M6 202h308v14H6Z" />
+      <path className="w" d="M60 62c-44 8-56-54-8-54h72c44 0 40 52 2 52l-36 2-10 12-4-12Z" />
+      <path className="g" d="M36 18h62v30H36Z" />
+      <path className="thin" d="M46 28h28M46 38h18M110 50V22M106 22h8" />
+    </>
+  ),
+  family: (
+    <>
+      <path className="g" d="M-10 190c90-10 240-10 340 0v60H-10Z" />
+      <path className="w" d="M6 158h308v14H6Z" />
+      <Auntie x={196} y={114} mood="happy" />
+      <Traveller x={92} y={118} mood="sure">
+        <path className="w" d="M-34 92c-16-4-22-16-20-32l-4-22c-1-6 6-7 8-1l3 12-1-18c0-6 7-6 8 0l2 17 3-17c1-6 8-5 7 1l-1 18 5-9c3-4 8-1 6 4l-6 20c-2 8-2 12 0 16" />
+      </Traveller>
+      <path d="M26 214v24M294 214v24" />
+      <path className="w" d="M6 202h308v14H6Z" />
+      <path className="thin" d="M262 62c0-14 20-14 20 0 0 10-10 10-10 20M272 92v2M288 90c0-10 14-10 14 0 0 7-7 7-7 14M295 112v2" />
+    </>
+  ),
+  married: (
+    <>
+      <path className="g" d="M-10 190c90-10 240-10 340 0v60H-10Z" />
+      <path className="w" d="M6 158h308v14H6Z" />
+      <Auntie x={170} y={110} mood="sly" />
+      <Traveller x={76} y={120} mood="shocked" />
+      <path d="M26 214v24M294 214v24" />
+      <path className="w" d="M6 202h308v14H6Z" />
+      <circle className="w" cx="256" cy="74" r="20" />
+      <circle cx="278" cy="74" r="20" />
+      <path className="g" d="M248 54l-6-10 8-6h12l8 6-6 10Z" />
+      <path className="thin" d="M232 36l-8-8M256 26V14M282 36l8-8" />
+    </>
+  ),
+  photo: (
+    <>
+      <path className="g" d="M-10 190c90-10 240-10 340 0v60H-10Z" />
+      <path className="w" d="M6 158h308v14H6Z" />
+      <Auntie x={250} y={116} mood="bliss" />
+      <Traveller x={70} y={118} mood="shocked" />
+      <path d="M26 214v24M294 214v24" />
+      <path className="w" d="M6 202h308v14H6Z" />
+      <path className="w" d="M126 92h66c4 0 6 2 6 6v100c0 4-2 6-6 6h-66c-4 0-6-2-6-6V98c0-4 2-6 6-6Z" />
+      <path className="g" d="M128 102h62v88h-62Z" />
+      <clipPath id="phone">
+        <path d="M128 102h62v88h-62Z" />
+      </clipPath>
+      <g clipPath="url(#phone)">
+        <g transform="translate(158 142) scale(.52)">
+          <Waiter x={0} y={0} mood="happy" />
+        </g>
+      </g>
+      <path d="M128 102h62v88h-62Z" />
+      <path className="w" d="M222 178c-10 6-20 8-28 6-8-4-4-14 4-12l14-4" />
+      <path className="thin" d="M112 84l-10-10M158 80V66M206 84l10-10" />
+    </>
+  ),
+  son: (
+    <>
+      <path className="g" d="M-10 200c90-8 240-8 340 0v50H-10Z" />
+      <Waiter x={158} y={112} mood="shocked" />
+      <Traveller x={52} y={122} mood="shocked" />
+      <Auntie x={268} y={120} mood="bliss">
+        <path className="w" d="M-30 70c-14-2-22-8-30-4-6 4-4 12 4 12 8 4 18 6 30 6" />
+      </Auntie>
+      <path className="thin" d="M98 62l-8-14M110 54V38M122 62l8-14" />
+      <Chilli x={154} y={22} r={20} s={0.9} />
+      <Chilli x={176} y={22} r={-10} s={0.9} />
     </>
   ),
 };
@@ -346,6 +518,27 @@ const PROVERB: Record<string, ReactNode> = {
       <path className="thin" d="M138 150l-8-12M146 132l-10-14M156 114l-10-12M142 148l16-4M152 128l18-4M162 108l16-4" />
       <path className="w" d="M30 198c24-4 44-14 62-10 16 4 26 10 42 8 12 0 12 14 0 16l-30 2c30 4 60-4 84-14 12-4 18 8 8 14-30 18-70 28-106 24-24-2-40 0-60 6Z" />
       <path className="thin" d="M20 190l10 62" />
+    </>
+  ),
+  shops: (
+    <>
+      <path className="g" d="M-10 190h340v60H-10Z" />
+      {[0, 1, 2].map((i) => (
+        <g key={i} transform={`translate(${12 + i * 102} 0)`}>
+          <path className="w" d="M4 46h84v144H4Z" />
+          <path className={i === 1 ? "g" : "w"} d="M-4 40h100v24c-8 8-18 8-25 0-7 8-18 8-25 0-7 8-18 8-25 0-7 8-18 8-25 0Z" />
+          <path className="g" d="M14 78h64v46H14Z" />
+          <PandaHat x={45} y={122} s={0.6} />
+          <path className="w" d="M24 130h44v24H24Z" />
+          <text x="46" y="149" className="sign">{["百", "五十", "十"][i]}</text>
+        </g>
+      ))}
+      <g transform="translate(0 32)">
+        <path className="w" d="M128 250c-4-34 4-54 24-58h16c20 4 28 24 24 58Z" />
+        <path className="hair" d="M136 176c0-20 10-28 24-28s24 8 24 28-12 22-24 22-24-2-24-22ZM152 150c-4-14 20-14 16 0" />
+        <path className="g" d="M140 206h40v46h-40Z" />
+      </g>
+      <path className="you thin" d="M114 208c-12-4-24-6-36-2M78 206l6-7M78 206l8 5M206 208c12-4 24-6 36-2M242 206l-6-7M242 206l-8 5" />
     </>
   ),
   learn: (

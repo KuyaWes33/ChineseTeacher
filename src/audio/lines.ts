@@ -1,9 +1,9 @@
 import { ALL_PHRASES, LESSONS } from "../content/lessons";
 import { PROVERBS } from "../content/proverbs";
-import { filled, hanziOf } from "../content/types";
+import { filled, hanziOf, type Actor } from "../content/types";
 
-/** Who reads a line: the teacher reads lessons and proverbs, the other two act in the story. */
-export type Reader = "teacher" | "you" | "waiter";
+/** Who reads a line: the teacher reads lessons and proverbs, the others act in the stories. */
+export type Reader = "teacher" | Actor;
 export type Line = { id: string; reader: Reader; text: string };
 
 export const lineId = (text: string, reader: Reader = "teacher") =>
@@ -19,7 +19,7 @@ const all: Line[] = [
   ...ALL_PHRASES.flatMap((p) => (p.pick ? p.pick.choices.map((c) => hanziOf(filled(p, c.label).words)) : [hanziOf(p.words)])).map(teacher),
   ...PROVERBS.flatMap((p) => [p.lines.map(hanziOf).join("，"), ...p.lines.flatMap((l) => l.map((w) => hanziOf([w])))]).map(teacher),
   // Light particles such as 了 and 吗 sound wrong on their own, so they are left out.
-  ...words.filter((w) => w && !/^[了吗的]$/.test(w)).map(teacher),
+  ...words.filter((w) => w && !/^[了吗的呢]$/.test(w)).map(teacher),
   ...LESSONS.flatMap((l) => l.story?.scenes.flatMap((s) => s.lines) ?? []).map((l): Line => {
     const text = hanziOf(l.words);
     return { id: lineId(text, l.who), reader: l.who, text: text + (l.english.match(/[!?]$/)?.[0].replace("!", "！").replace("?", "？") ?? "。") };

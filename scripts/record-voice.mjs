@@ -9,16 +9,20 @@ import { createServer } from "vite";
 
 const MODEL = process.env.VOICE_MODEL ?? "gemini-3.8-flash-tts";
 const RATE = 24_000;
-const PER_TAKE = 24;
+// Smaller takes are worth trying when Google refuses a list.
+const PER_TAKE = Number(process.env.VOICE_SIZE ?? 30);
 const DIR = "public/voice";
 const LIST = "src/audio/clips.json";
 const TAKES = process.env.VOICE_TAKES ?? "node_modules/.voice-takes";
 /** Leda is also Xiǎo Lín's voice on calls. */
-const VOICES = { teacher: "Leda", you: "Aoede", waiter: "Puck" };
+const VOICES = { teacher: "Leda", you: "Aoede", waiter: "Puck", auntie: "Gacrux", driver: "Charon", seller: "Fenrir" };
 const TEACHER = "a warm, patient Mandarin teacher with a standard mainland accent, reading a list for beginners: each item clear, natural and a little slow, calm statement intonation with exact tones, a full two-second silence after every item";
 const ACTORS = {
   you: "a lively young woman in a comedy for beginners learning Mandarin, speaking slowly, every syllable clear and separate, standard Mandarin, big feelings that fit the words",
   waiter: "a cheerful noodle-shop waiter in a comedy for beginners learning Mandarin, friendly and a little cheeky, never shouting, speaking slowly, every syllable with its exact dictionary tone",
+  auntie: "a friendly, nosy Chinese auntie in her sixties in a comedy for beginners learning Mandarin, standard Mandarin, speaking slowly and clearly, every syllable with its exact dictionary tone",
+  driver: "a calm, cheerful taxi driver in a comedy for beginners learning Mandarin, standard Mandarin, speaking slowly and clearly, every syllable with its exact dictionary tone",
+  seller: "a cheeky market seller in a comedy for beginners learning Mandarin, standard Mandarin, keen but never shouting, speaking slowly and clearly, every syllable with its exact dictionary tone",
 };
 
 const vite = await createServer({ server: { middlewareMode: true }, logLevel: "error", optimizeDeps: { noDiscovery: true } });
@@ -37,33 +41,55 @@ const syllables = (text) => text.match(/\p{Script=Han}/gu).length;
 
 /** One take, kept on disk so a failed cut doesn't cost another. */
 async function read(reader, lines) {
-  const text = lines.map((l) => (/[。！？]$/.test(l.text) ? l.text : `${l.text}。`)).join("\n\n<long pause>\n\n");
+  // The 3.8 voices take their directions separately. Older ones, with their own daily allowance, read them above the list.
+  const older = !MODEL.startsWith("gemini-3.8");
+  const text = lines.map((l) => (/[。！？]$/.test(l.text) ? l.text : `${l.text}。`)).join(older ? "\n\n[long pause]\n\n" : "\n\n<long pause>\n\n");
   const name = `${TAKES}/${reader}-${createHash("sha1").update(MODEL + (ACTORS[reader] ?? TEACHER) + text).digest("hex").slice(0, 12)}.pcm`;
   try {
     return readFileSync(name);
   } catch {
     // Not recorded yet.
   }
-  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
-    body: JSON.stringify({
-      model: MODEL,
-      store: false,
-      input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style: ACTORS[reader] ? `${ACTORS[reader]}, a full two-second silence after every line` : TEACHER }] }] }],
-      response_format: { type: "audio" },
-      generation_config: { speech_config: [{ voice: VOICES[reader] }] },
-    }),
-    signal: AbortSignal.timeout(170_000),
-  });
-  const data = await res.json();
-  const audio = data.steps?.filter((s) => s.type === "model_output").flatMap((s) => s.content).findLast((c) => c.type === "audio");
-  if (!audio) throw Error(`${res.status} ${JSON.stringify(data.error ?? data).slice(0, 300)}`);
-  let pcm = Buffer.from(audio.data, "base64");
-  if (pcm.subarray(0, 4).toString() === "RIFF") pcm = pcm.subarray(pcm.indexOf("data") + 8);
+  const style = ACTORS[reader] ? `${ACTORS[reader]}, a full two-second silence after every line` : TEACHER;
+  const pcm = older ? await askOlder(reader, `Read this list aloud as ${style}.\n\n${text}`) : await ask(reader, text, style);
   mkdirSync(TAKES, { recursive: true });
   writeFileSync(name, pcm);
   return pcm;
+}
+
+const post = async (path, body) => {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(170_000),
+  });
+  const data = await res.json();
+  return [data, () => Error(`${res.status} ${JSON.stringify(data.error ?? data).slice(0, 300)}`)];
+};
+
+async function ask(reader, text, style) {
+  const [data, failed] = await post("interactions", {
+    model: MODEL,
+    store: false,
+    input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style }] }] }],
+    response_format: { type: "audio" },
+    generation_config: { speech_config: [{ voice: VOICES[reader] }] },
+  });
+  const audio = data.steps?.filter((s) => s.type === "model_output").flatMap((s) => s.content).findLast((c) => c.type === "audio");
+  if (!audio) throw failed();
+  const pcm = Buffer.from(audio.data, "base64");
+  return pcm.subarray(0, 4).toString() === "RIFF" ? pcm.subarray(pcm.indexOf("data") + 8) : pcm;
+}
+
+async function askOlder(reader, text) {
+  const [data, failed] = await post(`models/${MODEL}:generateContent`, {
+    contents: [{ parts: [{ text }] }],
+    generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES[reader] } } } },
+  });
+  const audio = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
+  if (!audio) throw failed();
+  return Buffer.from(audio.inlineData.data, "base64");
 }
 
 const STEP = 0.01;

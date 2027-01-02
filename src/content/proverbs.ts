@@ -95,6 +95,13 @@ export const PROVERBS: Proverb[] = [
     story: "In the folk tale, a messenger was taking a swan to the emperor. It flew away, so he gave the emperor the one feather it left behind.",
   },
   {
+    id: "shops",
+    lines: [line("货 huò = goods", "比 bǐ = compare", "三家 sān jiā = three shops")],
+    means: "Look at a few places before you buy.",
+    like: "Shop around.",
+    when: "You or a friend is about to pay the first price you hear. It works for hotels and phones as much as hats.",
+  },
+  {
     id: "learn",
     lines: [line("活到老 huó dào lǎo = live until you’re old"), line("学到老 xué dào lǎo = learn until you’re old")],
     means: "There’s always more to learn, at any age.",
