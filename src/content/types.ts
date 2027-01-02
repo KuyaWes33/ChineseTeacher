@@ -3,8 +3,8 @@ import type { Tone } from "../tone/shapes";
 /** `tone` is the tone as spoken in this phrase, which can differ from the written mark. */
 export type Syllable = { hanzi: string; pinyin: string; tone: Tone };
 
-/** A word and what it means. `blank` marks a spot where learners put something of their own. */
-export type Word = { syllables: Syllable[]; meaning: string; blank?: boolean };
+/** A word and what it means. `blank` marks a spot where learners put something of their own; `name` is a word kept in English letters. */
+export type Word = { syllables: Syllable[]; meaning: string; blank?: boolean; name?: string };
 
 export type Phrase = { id: string; english: string; words: Word[]; note: string; pickCountry?: boolean };
 

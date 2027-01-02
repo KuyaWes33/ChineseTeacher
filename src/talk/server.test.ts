@@ -1,0 +1,61 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { POST, type Reply } from "../../api/talk";
+
+const reply: Reply = { heard: "你好", fix: null, chinese: "你好！", english: "Hello!", aside: "Hi there!", over: false };
+const gemini = (r: unknown) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(r) }] } }] });
+const ask = (body: unknown, code = "panda") =>
+  POST(new Request("http://x/api/talk", { method: "POST", headers: { "x-access-code": code }, body: JSON.stringify(body) }));
+const fetched = vi.fn<typeof fetch>();
+
+beforeEach(() => {
+  vi.stubEnv("GEMINI_API_KEY", "k");
+  vi.stubEnv("ACCESS_CODE", "panda");
+  vi.stubGlobal("fetch", fetched);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  fetched.mockReset();
+});
+
+it("keeps out anyone without the code, and never calls Gemini for them", async () => {
+  expect((await ask({ turns: [] }, "wrong")).status).toBe(401);
+  vi.stubEnv("ACCESS_CODE", "");
+  expect((await ask({ turns: [] }, "")).status).toBe(503);
+  expect(fetched).not.toHaveBeenCalled();
+});
+
+it("refuses oversized or malformed requests", async () => {
+  for (const bad of [null, {}, { turns: [], audio: "A".repeat(900_001) }, { turns: [{ heard: 1 }] }, { turns: [], text: "x".repeat(301) }]) {
+    expect((await ask(bad)).status).toBe(400);
+  }
+  expect(fetched).not.toHaveBeenCalled();
+});
+
+it("moves to the next model when one is overloaded or replies with nonsense", async () => {
+  fetched.mockResolvedValueOnce(new Response("", { status: 503 })).mockResolvedValueOnce(gemini({ oops: 1 })).mockResolvedValueOnce(gemini(reply));
+  const res = await ask({ turns: [] });
+  expect(await res.json()).toEqual(reply);
+  expect(fetched).toHaveBeenCalledTimes(3);
+});
+
+it("says when the daily allowance is used up", async () => {
+  fetched.mockImplementation(async () => new Response("", { status: 429 }));
+  const res = await ask({ turns: [] });
+  expect([res.status, await res.json()]).toEqual([429, { problem: "limit" }]);
+});
+
+it("never passes Gemini's own errors on to the browser", async () => {
+  fetched.mockImplementation(async () => new Response("secret details", { status: 403 }));
+  const res = await ask({ turns: [] });
+  expect([res.status, await res.text()]).toEqual([503, '{"problem":"setup"}']);
+});
+
+it("sends the recording, and shows typed words back exactly as typed", async () => {
+  fetched.mockImplementation(async () => gemini(reply));
+  const turns = [{ heard: "", reply }];
+  await ask({ turns, audio: "UklGRg==" });
+  expect(String(fetched.mock.calls[0][1]?.body)).toContain('"data":"UklGRg=="');
+  expect((await (await ask({ turns, text: "我叫Sam" })).json()).heard).toBe("我叫Sam");
+});

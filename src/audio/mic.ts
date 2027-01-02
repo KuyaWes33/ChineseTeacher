@@ -1,16 +1,19 @@
 export type Take = { samples: Float32Array; sampleRate: number };
 export type MicProblem = "blocked" | "missing";
 
-const LONGEST = 4;
-const QUIET_AFTER = 0.75;
+/** In seconds: the longest take, and how much quiet ends it. */
+export type Limits = { longest: number; quiet: number };
+export const ONE_WORD: Limits = { longest: 4, quiet: 0.75 };
+/** Learners need time to think in the middle of a sentence. */
+export const ONE_SENTENCE: Limits = { longest: 14, quiet: 2 };
 
 export type Recording = { done: Promise<Take | null>; stop: () => void; cancel: () => void };
 
 /**
  * Records one short take and stops by itself once the speaker goes quiet.
- * The sound stays in memory on this device: it is never saved or sent anywhere.
+ * The sound stays in memory on this device. Only the Talk screen sends it on, after telling the learner.
  */
-export async function record(onLevel: (level: number) => void): Promise<Recording> {
+export async function record(onLevel: (level: number) => void, limits: Limits = ONE_WORD): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia) throw "missing" satisfies MicProblem;
   let stream: MediaStream;
   try {
@@ -67,7 +70,7 @@ export async function record(onLevel: (level: number) => void): Promise<Recordin
     if (now > 0.1 && level > 0) floor = Math.min(floor, level);
     if (now > 0.2 && level > Math.max(0.012, floor * 4)) spokeAt = now;
     onLevel(Math.min(1, level * 9));
-    if ((spokeAt > 0 && now - spokeAt > QUIET_AFTER) || now > LONGEST) close(true);
+    if ((spokeAt > 0 && now - spokeAt > limits.quiet) || now > limits.longest) close(true);
   };
 
   return { done, stop: () => close(true), cancel: () => close(false) };

@@ -1,6 +1,6 @@
 import type { VoiceRange } from "./tone/judge";
 
-export type Stage = "listen" | "tones" | "understand";
+export type Stage = "listen" | "tones" | "understand" | "talk";
 
 /** What this device remembers. Flowers only ever add up: nothing here expires or resets. */
 export type Progress = {

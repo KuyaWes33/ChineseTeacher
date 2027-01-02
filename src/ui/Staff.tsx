@@ -32,7 +32,7 @@ type Props = { words: Word[]; heard?: Heard[] | null; canPlay: boolean; showMean
  * the green shape is the model, the blue line is the learner.
  */
 export function Staff({ words, heard, canPlay, showMeanings = true, draw = false, large = false }: Props) {
-  const columns = words.flatMap((w) => (w.blank ? [null] : w.syllables));
+  const columns = words.flatMap((w) => (w.blank || w.name ? [null] : w.syllables));
   // A blank breaks the phrase, so tones on either side of it don't affect each other.
   const tones = columns.map((c) => c?.tone ?? null);
   const spoken = tones.map((t, i) => {
@@ -73,13 +73,15 @@ export function Staff({ words, heard, canPlay, showMeanings = true, draw = false
       </div>
       <div className="staff-row staff-words">
         {words.map((w, i) => {
-          const span = w.blank ? 1 : w.syllables.length;
+          const span = w.blank || w.name ? 1 : w.syllables.length;
           const start = col;
           col += span;
           const inside = (
             <>
               {w.blank ? (
                 <span className="blank" />
+              ) : w.name ? (
+                <span className="name">{w.name}</span>
               ) : (
                 w.syllables.map((s, k) => (
                   <span className="syllable" key={k}>
@@ -95,7 +97,7 @@ export function Staff({ words, heard, canPlay, showMeanings = true, draw = false
           );
           const style = { gridColumn: `${start} / span ${span}`, "--span": span } as React.CSSProperties;
           const text = w.syllables.map((s) => s.hanzi).join("");
-          return canPlay && !w.blank ? (
+          return canPlay && w.syllables.length ? (
             <button key={i} type="button" className="word" style={style} onClick={() => say(text, true)} title="Hear this word">
               {inside}
             </button>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { Lesson } from "../content/types";
 import { addPitches, rangeOf, type Progress, type Stage } from "../progress";
 import { CheckStep } from "./CheckStep";
@@ -6,7 +6,11 @@ import { DrillStep } from "./DrillStep";
 import { Flower } from "./marks";
 import { PhraseStep } from "./PhraseStep";
 
-const STAGE_NAMES: Record<Stage, string> = { listen: "Listen and repeat", tones: "Tones", understand: "Understand" };
+const STAGE_NAMES: Record<Stage, string> = { listen: "Listen", tones: "Tones", understand: "Understand", talk: "Talk" };
+/** The single-file preview has no server behind it, so there is nobody to talk to. */
+const CAN_TALK = import.meta.env.MODE !== "page";
+/** Loaded when opened, because its pinyin dictionary is as big as the rest of the app. */
+const TalkStep = import.meta.env.MODE !== "page" ? lazy(() => import("./TalkStep")) : () => null;
 
 type Props = {
   lesson: Lesson;
@@ -21,7 +25,7 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
   const phrases = only ? lesson.phrases.filter((p) => only.includes(p.id)) : lesson.phrases;
   const drills = only ? lesson.drills.filter((d) => only.includes(d.id)) : lesson.drills;
   const checks = only ? [] : lesson.checks;
-  const count: Record<Stage, number> = { listen: phrases.length, tones: drills.length, understand: checks.length };
+  const count: Record<Stage, number> = { listen: phrases.length, tones: drills.length, understand: checks.length, talk: only || !CAN_TALK ? 0 : 1 };
   const stages = (Object.keys(count) as Stage[]).filter((s) => count[s] > 0);
   const place = only ? null : progress.place;
   const resume = place && place.at < (count[place.stage] ?? 0) ? place : null;
@@ -59,7 +63,7 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
   const last = stage !== "done" && at + 1 === count[stage];
   const following = stage !== "done" ? stages[stages.indexOf(stage) + 1] : undefined;
   const nextLabel = (thing: string) =>
-    !last ? `Next ${thing}` : following === "tones" ? "On to tones" : following === "understand" ? "On to understanding" : "Finish";
+    !last ? `Next ${thing}` : following === "tones" ? "On to tones" : following === "understand" ? "On to understanding" : following === "talk" ? "On to talking" : "Finish";
 
   return (
     <main className="lesson">
@@ -83,7 +87,7 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
                 }}
               >
                 {STAGE_NAMES[s]}
-                {s === stage && (
+                {s === stage && count[s] > 1 && (
                   <span>
                     {at + 1} of {count[s]}
                   </span>
@@ -124,6 +128,11 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
             next={nextLabel("question")}
             onNext={(right) => forward(checks[at].phrase, right)}
           />
+        )}
+        {stage === "talk" && (
+          <Suspense fallback={<p className="column">Opening…</p>}>
+            <TalkStep onNext={() => forward(null, true)} />
+          </Suspense>
         )}
         {stage === "done" && <Done lesson={lesson} missed={missed} practice={!!only} flowers={progress.flowers.length} onClose={onClose} />}
       </div>
