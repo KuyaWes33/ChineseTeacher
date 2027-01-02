@@ -40,6 +40,13 @@ it("moves to the next model when one is overloaded or replies with nonsense", as
   expect(fetched).toHaveBeenCalledTimes(3);
 });
 
+it("doesn't end the chat until the learner has said goodbye", async () => {
+  fetched.mockImplementation(async () => gemini({ ...reply, chinese: "再见！", over: true }));
+  const turns = [{ heard: "", reply }];
+  const over = async (text: string) => (await (await ask({ turns, text })).json()).over;
+  expect([await over("我叫Sam"), await over("再见"), await over("zàijiàn"), await over("bye")]).toEqual([false, true, true, true]);
+});
+
 it("says when the daily allowance is used up", async () => {
   fetched.mockImplementation(async () => new Response("", { status: 429 }));
   const res = await ask({ turns: [] });

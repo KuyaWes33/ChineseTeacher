@@ -146,5 +146,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!asked) return problem("bad", 400);
   const answer = await askGemini(key, asked);
   if (typeof answer === "string") return problem(answer, answer === "limit" ? 429 : 503);
-  return Response.json(asked.text !== undefined && asked.turns.length ? { ...answer, heard: asked.text } : answer);
+  const heard = asked.text !== undefined && asked.turns.length ? asked.text : answer.heard;
+  // The AI sometimes ends the chat too soon, so it only counts once the learner has said goodbye.
+  const saidBye = [...asked.turns.map((t) => t.heard), heard].some((h) => /再见|拜拜|\bbye|goodbye|z[aà]i ?ji[aà]n/i.test(h));
+  return Response.json({ ...answer, heard, over: answer.over && saidBye });
 }
