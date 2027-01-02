@@ -181,6 +181,36 @@ export const Sun = ({ x, y }: { x: number; y: number }) => (
   </g>
 );
 
+/** Xiǎo Lín on the phone: long hair, and a panda hat because she is from Chengdu. */
+export const Partner = () => (
+  <svg className="drawing" viewBox="0 0 220 196" aria-hidden="true">
+    <g transform="translate(112 96)">
+      <path className="hair" d="M-44-14c-10 26-8 62-14 84 16 10 100 10 122 0-8-24-6-58-16-84Z" />
+      <path className="w" d="M-56 104c0-28 10-40 34-46h48c24 6 34 18 34 46Z" />
+      <path className="g" d="M-20 56c6 16 38 16 46 0l-10-6h-26Z" />
+      <path className="w" d="M-36-2c0-24 16-34 38-34s38 12 38 34c0 28-16 44-38 44S-36 26-36-2Z" />
+      <path className="hair" d="M-37 2c-4-16 0-26 6-32h66c6 6 10 18 6 32-4-8-7-12-9-18-20 4-42 4-58-2-4 6-8 12-11 20Z" />
+      {FACES.happy}
+      <path className="w" d="M36-10l14 3-7 40-14-3Z" />
+      <path className="w" d="M74 104C80 74 70 50 58 32c-4-8-10-16-18-15-6 1-4 6 0 8-8 0-8 7-2 8-5 2-5 7 0 8 0 20 4 40-2 63Z" />
+    </g>
+    <PandaHat x={112} y={84} s={1.02} />
+  </svg>
+);
+
+/** A green exercise book with a pen on it. */
+export const Book = () => (
+  <svg className="drawing" viewBox="0 0 220 196" aria-hidden="true">
+    <path className="w" d="M52 52l112-14 20 128-112 16Z" />
+    <path className="g" d="M44 46l112-14 20 128-112 16Z" />
+    <path className="w" d="M74 70l62-8 5 32-62 8Z" />
+    <path className="thin" d="M84 84l44-6M86 93l30-4" />
+    <path className="thin" d="M56 45l20 128" />
+    <path className="w you" d="M186 66l12 9-58 78-15 8 3-17Z" />
+    <path className="you" d="M128 144l12 9M178 77l12 9" />
+  </svg>
+);
+
 /** The panda hat everyone ends up buying. Sits on a head centred at the same point. */
 export const PandaHat = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}>

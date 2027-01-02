@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Fix, Line, SceneId } from "../../api/talk";
 import { hush, say, useVoice } from "../audio/say";
 import { PARTNER } from "../content/talk";
 import { startCall, type Call, type CallProblem } from "../talk/call";
-import { getRecap, hasCode, setCode } from "../talk/send";
-import { readAloud, withPinyin } from "../talk/words";
+import { getRecap, hasCode } from "../talk/send";
+import { readAloud } from "../talk/words";
+import { Annotated } from "./Annotated";
+import { CodeForm } from "./CodeForm";
 import { TurnsStep } from "./TurnsStep";
 import { VoiceStaff } from "./VoiceStaff";
 
@@ -21,7 +23,10 @@ const PROBLEMS: Record<Exclude<CallProblem, "code">, string> = {
 
 type View = "start" | "calling" | "call" | "recap" | "turns";
 
-export default function TalkStep({ scene, pretend, onNext }: { scene: SceneId; pretend: string; onNext: () => void }) {
+/** `done` is the lessons they have finished, which free talk draws its words from. */
+type Props = { scene: SceneId; done: string[]; pretend: string; onNext: () => void };
+
+export default function TalkStep({ scene, done, pretend, onNext }: Props) {
   const [view, setView] = useState<View>("start");
   const [needCode, setNeedCode] = useState(!hasCode());
   const [wrongCode, setWrongCode] = useState(false);
@@ -49,6 +54,11 @@ export default function TalkStep({ scene, pretend, onNext }: { scene: SceneId; p
     setView("start");
   };
 
+  const codeSaved = () => {
+    setWrongCode(false);
+    setNeedCode(false);
+  };
+
   function dial() {
     if (current.current) return;
     hush();
@@ -56,7 +66,7 @@ export default function TalkStep({ scene, pretend, onNext }: { scene: SceneId; p
     setLines([]);
     setView("calling");
     let said: Line[] = [];
-    const c: Call = startCall(scene, {
+    const c: Call = startCall({ scene, done }, {
       onLines: (l) => {
         said = l;
         setLines(l);
@@ -76,15 +86,6 @@ export default function TalkStep({ scene, pretend, onNext }: { scene: SceneId; p
     setCall(c);
   }
 
-  function submitCode(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const typed = String(new FormData(e.currentTarget).get("code") ?? "").trim();
-    if (!typed) return;
-    setCode(typed);
-    setWrongCode(false);
-    setNeedCode(false);
-  }
-
   const trouble = problem && (
     <div role="alert">
       <p>{PROBLEMS[problem.kind]}</p>
@@ -92,13 +93,13 @@ export default function TalkStep({ scene, pretend, onNext }: { scene: SceneId; p
     </div>
   );
 
-  if (view === "turns") return <TurnsStep scene={scene} onNext={onNext} onWrongCode={askCode} />;
+  if (view === "turns") return <TurnsStep scene={scene} done={done} onNext={onNext} onWrongCode={askCode} />;
   if (view === "recap") return <Recap lines={lines} trouble={trouble} onAgain={dial} onNext={onNext} />;
   if (call && view === "call") return <OnCall call={call} lines={lines} />;
 
   return (
     <div className="column">
-      <h1 tabIndex={-1}>Talk with {PARTNER.pinyin}, live</h1>
+      <h1 tabIndex={-1}>{scene === "free" ? `Call ${PARTNER.pinyin} about anything` : `Talk with ${PARTNER.pinyin}, live`}</h1>
       <p>
         {pretend.replace("{her}", PARTNER.pinyin)} Talk in Chinese or English, and {PARTNER.pinyin} talks back. You can
         interrupt, joke, or say you’re lost. Headphones help.
@@ -108,14 +109,7 @@ export default function TalkStep({ scene, pretend, onNext }: { scene: SceneId; p
         name, and leave out anything personal.
       </p>
       {needCode ? (
-        <form className="field" onSubmit={submitCode}>
-          <label htmlFor="code">Access code</label>
-          <input id="code" name="code" autoComplete="off" autoCapitalize="none" required />
-          <button type="submit" className="go">
-            Save code
-          </button>
-          {wrongCode && <p role="alert">That code isn’t right. Check it with whoever runs this site.</p>}
-        </form>
+        <CodeForm wrong={wrongCode} onSaved={codeSaved} />
       ) : (
         <div className="actions">
           <button type="button" className="go" disabled={view === "calling"} onClick={dial}>
@@ -133,11 +127,13 @@ export default function TalkStep({ scene, pretend, onNext }: { scene: SceneId; p
         </div>
       )}
       <div className="feedback">{trouble}</div>
-      <div className="actions end">
-        <button type="button" className="quiet" onClick={onNext}>
-          Finish without talking
-        </button>
-      </div>
+      {scene !== "free" && (
+        <div className="actions end">
+          <button type="button" className="quiet" onClick={onNext}>
+            Finish without talking
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -178,20 +174,6 @@ function OnCall({ call, lines }: { call: Call; lines: Line[] }) {
         </button>
       </div>
     </>
-  );
-}
-
-/** Chinese with its pinyin above, and English left alone. */
-function Annotated({ text }: { text: string }) {
-  return withPinyin(text).map((p, i) =>
-    p.pinyin === undefined ? (
-      <span key={i}>{p.text}</span>
-    ) : (
-      <ruby key={i} lang="zh-Hans">
-        {p.text}
-        <rt>{p.pinyin}</rt>
-      </ruby>
-    ),
   );
 }
 

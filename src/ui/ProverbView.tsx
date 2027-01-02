@@ -4,31 +4,12 @@ import { hush, say, useCanSay, useSpeaking } from "../audio/say";
 import { PROVERBS } from "../content/proverbs";
 import { hanziOf, pinyinOf, type Proverb, type Word } from "../content/types";
 import type { Progress } from "../progress";
+import { startCall, type Call, type CallProblem } from "../talk/call";
+import { hasCode } from "../talk/send";
+import { Annotated } from "./Annotated";
+import { CodeForm } from "./CodeForm";
 import { Drawing } from "./drawings";
-
-export const wholeOf = (p: Proverb) => p.lines.map(hanziOf).join("，");
-
-/** Written out on squared paper, one character to a box, as children practise it. */
-export function Squares({ proverb }: { proverb: Proverb }) {
-  const speaking = useSpeaking();
-  const on = speaking?.id === lineId(wholeOf(proverb)) ? speaking.syllable : -1;
-  const longest = Math.max(...proverb.lines.map((l) => hanziOf(l).length));
-  let n = 0;
-  return (
-    <div className="squares" lang="zh-Hans" style={{ "--n": longest } as React.CSSProperties}>
-      {proverb.lines.map((words, i) => (
-        <div key={i} className="squares-row">
-          {words.flatMap((w) => w.syllables).map((s, k) => (
-            <span key={k} className={n++ === on ? "syllable lit" : "syllable"}>
-              <span className="pinyin">{s.pinyin}</span>
-              <span className="hanzi">{s.hanzi}</span>
-            </span>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
+import { Saying, wholeOf } from "./Saying";
 
 function Piece({ word }: { word: Word }) {
   const text = hanziOf([word]);
@@ -47,138 +28,199 @@ function Piece({ word }: { word: Word }) {
   );
 }
 
-/** One they haven't read yet, or the one they read longest ago. */
-export const another = (current: string, read: string[]): Proverb => {
-  const age = (p: Proverb) => (p.id === current ? Infinity : read.lastIndexOf(p.id));
+/** One they haven't heard yet, or the one they heard longest ago. */
+export const another = (current: string | null, heard: string[]): Proverb => {
+  const age = (p: Proverb) => (p.id === current ? Infinity : heard.lastIndexOf(p.id));
   return [...PROVERBS].sort((a, b) => age(a) - age(b))[0];
 };
 
-type Props = { start: string; progress: Progress; update: (change: (p: Progress) => Progress) => void; onClose: () => void };
+const trouble = (why: CallProblem) =>
+  why === "limit"
+    ? "The free story time is used up for now. Here’s the short version."
+    : why === "setup"
+      ? "Stories aren’t set up on this site yet. Here’s the short version."
+      : why === "dropped"
+        ? "The connection broke before the end. Here’s the short version."
+        : "Xiǎo Lín couldn’t start the story. Here’s the short version, or you can try again.";
 
-export function ProverbView({ start, progress, update, onClose }: Props) {
-  const [id, setId] = useState(start);
-  const [told, setTold] = useState(false);
+type Stage = "before" | "coming" | "telling" | "after";
+type Props = { start: string | null; progress: Progress; update: (change: (p: Progress) => Progress) => void };
+
+/** Xiǎo Lín tells a real proverb as a story, made up fresh each time. */
+export default function ProverbView({ start, progress, update }: Props) {
+  const [id, setId] = useState(() => start ?? another(null, progress.proverbs).id);
+  const [stage, setStage] = useState<Stage>("before");
+  const [story, setStory] = useState("");
+  const [problem, setProblem] = useState<CallProblem | null>(null);
+  const [asking, setAsking] = useState<"" | "code" | "wrong">("");
+  const call = useRef<Call | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const end = useRef<HTMLDivElement>(null);
   const proverb = PROVERBS.find((p) => p.id === id)!;
   const whole = wholeOf(proverb);
   const canSay = useCanSay(whole);
-  const title = useRef<HTMLHeadingElement>(null);
-  const meaning = useRef<HTMLHeadingElement>(null);
 
+  const leave = () => {
+    const c = call.current;
+    // Cleared first, so nothing more from this story is shown.
+    call.current = null;
+    c?.end();
+    hush();
+  };
   useEffect(() => {
-    window.scrollTo(0, 0);
-    title.current?.focus({ preventScroll: true });
-    return hush;
-  }, [id]);
+    addEventListener("pagehide", leave);
+    return () => {
+      removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, []);
+  useEffect(() => void title.current?.focus({ preventScroll: true }), [id]);
+  // Keeps the words she is saying in view.
   useEffect(() => {
-    if (told) meaning.current?.focus({ preventScroll: true });
-  }, [told]);
+    if (stage === "telling") end.current?.scrollIntoView({ block: "end" });
+  }, [story, stage]);
 
-  function explain() {
-    setTold(true);
-    update((p) => ({ ...p, proverbs: [...p.proverbs.filter((x) => x !== id), id] }));
+  const heard = () => update((p) => ({ ...p, proverbs: [...p.proverbs.filter((x) => x !== id), id] }));
+
+  function tell() {
+    if (call.current) return;
+    if (!hasCode()) return setAsking("code");
+    hush();
+    setStory("");
+    setProblem(null);
+    setStage("coming");
+    let begun = false;
+    const c: Call = startCall(
+      { story: id },
+      {
+        onReady: () => {},
+        onLines: (lines) => {
+          if (call.current !== c) return;
+          begun = true;
+          setStory(lines.map((l) => l.text).join(" "));
+          setStage("telling");
+        },
+        onEnd: (why) => {
+          if (call.current !== c) return;
+          call.current = null;
+          if (why === "code") {
+            setAsking("wrong");
+            return setStage("before");
+          }
+          // Stopped before she had said anything.
+          if (!why && !begun) return setStage("before");
+          setProblem(why);
+          setStage("after");
+          heard();
+        },
+      },
+    );
+    call.current = c;
   }
+
   function open(next: Proverb) {
+    leave();
     setId(next.id);
-    setTold(false);
+    setStage("before");
+    setStory("");
+    setProblem(null);
+    setAsking("");
     window.scrollTo(0, 0);
-    void say(wholeOf(next));
   }
   const bringAnother = () => open(another(id, progress.proverbs));
 
   return (
-    <main className="lesson">
-      <header>
-        <div className="bar">
-          <strong>Proverbs</strong>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </header>
-      <div className="page proverb">
-        <div className="proverb-picture">
-          <Drawing key={id} id={id} />
-        </div>
-        <div className="proverb-words">
-          <h1 tabIndex={-1} ref={title} aria-label={`${proverb.lines.map(pinyinOf).join(", ")}`}>
-            <Squares proverb={proverb} />
-          </h1>
-          {canSay && (
-            <div className="actions">
-              <button type="button" className="plain" onClick={() => void say(whole)}>
-                Hear it
-              </button>
-              <button type="button" className="plain" onClick={() => void say(whole, true)}>
+    <div className="column proverb">
+      <Drawing key={id} id={id} />
+      <h2 tabIndex={-1} ref={title} aria-label={proverb.lines.map(pinyinOf).join(", ")}>
+        <Saying proverb={proverb} />
+      </h2>
+
+      {stage === "before" && (
+        <>
+          {asking ? (
+            <CodeForm wrong={asking === "wrong"} onSaved={() => setAsking("")} />
+          ) : (
+            <button type="button" className="go wide" onClick={tell}>
+              Tell me the story
+            </button>
+          )}
+          <div className="actions">
+            {canSay && (
+              <button type="button" className="quiet" onClick={() => void say(whole, true)}>
                 Hear it slowly
               </button>
-            </div>
+            )}
+            <button type="button" className="quiet" onClick={bringAnother}>
+              Another proverb
+            </button>
+          </div>
+        </>
+      )}
+
+      {stage === "coming" && <p role="status">Xiǎo Lín is thinking up a story…</p>}
+
+      {story && (
+        <p className="tale">
+          <Annotated text={story} />
+        </p>
+      )}
+      <div ref={end} className="tale-end" />
+
+      {(stage === "coming" || stage === "telling") && (
+        <div className="actions answer">
+          <button type="button" className="plain wide" onClick={() => call.current?.end()}>
+            Stop
+          </button>
+        </div>
+      )}
+
+      {stage === "after" && (
+        <>
+          {problem && (
+            <p role="alert" className="notice">
+              {trouble(problem)}
+            </p>
           )}
+          <section className="meaning-of">
+            <h3>In short</h3>
+            <p>{proverb.means}</p>
+            {proverb.like && <p>In English you might say “{proverb.like.replace(/\.$/, "")}”.</p>}
+            {problem && proverb.story && <p>{proverb.story}</p>}
+            <h3>When to say it</h3>
+            <p>{proverb.when}</p>
+          </section>
           <ul className="pieces">
             {proverb.lines.flat().map((w, i) => (
               <Piece key={`${id}-${i}`} word={w} />
             ))}
           </ul>
-          {told ? (
-            <div className="meaning-of">
-              <section>
-                <h2 tabIndex={-1} ref={meaning}>
-                  What it means
-                </h2>
-                <p>{proverb.means}</p>
-                {proverb.like && <p>In English you might say “{proverb.like.replace(/\.$/, "")}”.</p>}
-              </section>
-              <section>
-                <h2>When to say it</h2>
-                <p>{proverb.when}</p>
-              </section>
-              {proverb.story && (
-                <section>
-                  <h2>The story behind it</h2>
-                  <p>{proverb.story}</p>
-                </section>
-              )}
-              <div className="actions end">
-                <button type="button" className="go" onClick={bringAnother}>
-                  Another proverb
-                </button>
-              </div>
-              <p className="soft">
-                {progress.proverbs.length === PROVERBS.length
-                  ? `You’ve read all ${PROVERBS.length}. They’ll come round again.`
-                  : `You’ve read ${progress.proverbs.length} of ${PROVERBS.length}.`}
-              </p>
-            </div>
-          ) : (
-            <>
-              <p>That’s what it says. What do you think people use it for?</p>
-              <div className="actions end">
-                <button type="button" className="go" onClick={explain}>
-                  Explain it
-                </button>
-                <button type="button" className="quiet" onClick={bringAnother}>
-                  Another proverb
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-        <section className="proverb-list">
-          <h2>All the proverbs</h2>
+          <div className="actions end">
+            <button type="button" className="go" onClick={bringAnother}>
+              Another proverb
+            </button>
+            <button type="button" className="plain" onClick={tell}>
+              {problem ? "Try the story again" : "Tell it a new way"}
+            </button>
+          </div>
+        </>
+      )}
+
+      {stage === "before" && (
+        <details className="proverb-list">
+          <summary>All {PROVERBS.length} proverbs</summary>
           <ul>
             {PROVERBS.map((p) => (
               <li key={p.id}>
                 <button type="button" aria-current={p.id === id || undefined} onClick={() => open(p)}>
-                  <span className="hanzi" lang="zh-Hans">
-                    {wholeOf(p)}
-                  </span>
                   <span className="pinyin">{p.lines.map(pinyinOf).join(", ")}</span>
-                  <span>{progress.proverbs.includes(p.id) ? p.means : "Not read yet"}</span>
+                  <span>{progress.proverbs.includes(p.id) ? p.means : "Not heard yet"}</span>
                 </button>
               </li>
             ))}
           </ul>
-        </section>
-      </div>
-    </main>
+        </details>
+      )}
+    </div>
   );
 }

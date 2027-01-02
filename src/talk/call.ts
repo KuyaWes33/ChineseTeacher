@@ -1,7 +1,7 @@
-import type { Line, SceneId, TalkProblem } from "../../api/talk";
+import type { Line, TalkProblem } from "../../api/talk";
 import type { MicProblem } from "../audio/mic";
 import { RATE, resampler, toBase64, toPcm } from "./pcm";
-import { getPass } from "./send";
+import { getPass, type Ask } from "./send";
 
 const URL =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=";
@@ -41,8 +41,19 @@ type ServerMessage = {
   };
 };
 
-/** Call this straight from a button press: browsers only let sound start then. */
-export function startCall(scene: SceneId, events: CallEvents): Call {
+/** Newer iPhones let a page say what its sound is for. Without this, the silent switch mutes a story. */
+const soundFor = (type: "playback" | "auto") => {
+  const session = (navigator as { audioSession?: { type: string } }).audioSession;
+  if (session) session.type = type;
+};
+
+/**
+ * Call this straight from a button press: browsers only let sound start then.
+ * A story is a call where only she talks, so it never opens the microphone.
+ */
+export function startCall(ask: Ask, events: CallEvents): Call {
+  const story = "story" in ask;
+  if (story) soundFor("playback");
   const ctx = new AudioContext();
   void ctx.resume();
   const her = ctx.createAnalyser();
@@ -51,10 +62,13 @@ export function startCall(scene: SceneId, events: CallEvents): Call {
   her.connect(ctx.destination);
 
   let stream: MediaStream | null = null;
+  let awake: WakeLockSentinel | null = null;
   let socket: WebSocket | null = null;
   let ready = false;
   let over = false;
   let closing = false;
+  /** The whole story has arrived, so losing the connection no longer matters. */
+  let allHere = false;
   /** She is still sending a reply, though it may be a few seconds ahead of what is heard. */
   let sending = false;
   /** Ignore the rest of a reply the learner has cut short. */
@@ -104,6 +118,8 @@ export function startCall(scene: SceneId, events: CallEvents): Call {
     stream?.getTracks().forEach((t) => t.stop());
     socket?.close(1000);
     void ctx.close();
+    void awake?.release();
+    if (story) soundFor("auto");
     events.onEnd(problem, detail);
   };
 
@@ -127,12 +143,18 @@ export function startCall(scene: SceneId, events: CallEvents): Call {
     else tell({ text: "[Time is nearly up. Say a warm goodbye in Mandarin now.]" });
   }
 
+  /** She has sent the whole story, but is still saying it. */
+  function theEnd() {
+    if (queuedUntil + 0.5 > ctx.currentTime) timers.push(setTimeout(theEnd, 200));
+    else finish(queuedUntil ? null : "unsupported");
+  }
+
   function receive(message: ServerMessage) {
     if (message.setupComplete && !ready) {
       ready = true;
-      listen(stream!);
-      tell({ text: "[The learner has just joined. Say hello first.]" });
-      timers.push(setTimeout(wrapUp, WRAP_UP * 60_000));
+      if (stream) listen(stream);
+      tell({ text: story ? "[They are listening. Tell the whole story now.]" : "[The learner has just joined. Say hello first.]" });
+      if (!story) timers.push(setTimeout(wrapUp, WRAP_UP * 60_000));
       timers.push(setTimeout(() => finish(null), LONGEST * 60_000));
       events.onReady();
     }
@@ -145,10 +167,23 @@ export function startCall(scene: SceneId, events: CallEvents): Call {
       if (!skipping) for (const part of c.modelTurn.parts ?? []) if (part.inlineData?.data) play(part.inlineData.data);
     }
     if (c.interrupted || c.generationComplete || c.turnComplete) sending = skipping = false;
-    captions.read(c.inputTranscription?.text, c.outputTranscription?.text, !!(c.interrupted || c.turnComplete));
+    const caption = () => captions.read(c.inputTranscription?.text, c.outputTranscription?.text, !!(c.interrupted || c.turnComplete));
+    // A whole story arrives in seconds, so its words wait until she gets to them.
+    if (story) timers.push(setTimeout(caption, Math.max(0, queuedUntil - ctx.currentTime) * 1000));
+    else caption();
+    if (story && c.turnComplete) {
+      allHere = true;
+      theEnd();
+    }
   }
 
   async function connect() {
+    // A phone that goes to sleep would cut her off.
+    navigator.wakeLock?.request("screen").then(
+      (lock) => (over ? void lock.release() : (awake = lock)),
+      () => {},
+    );
+    if (story) return dial(false);
     if (!navigator.mediaDevices?.getUserMedia) throw "missing" satisfies CallProblem;
     try {
       // Echo cancelling matters here: without it she hears herself through the speaker and stops talking.
@@ -164,7 +199,7 @@ export function startCall(scene: SceneId, events: CallEvents): Call {
   }
 
   async function dial(backup: boolean) {
-    const pass = await getPass(scene, backup);
+    const pass = await getPass(ask, backup);
     if (over) return;
 
     const ws = (socket = new WebSocket(URL + encodeURIComponent(pass.token)));
@@ -186,7 +221,7 @@ export function startCall(scene: SceneId, events: CallEvents): Call {
       lost(`${code}${reason ? ` ${reason}` : ""}`, /quota|exhausted|rate limit/i.test(reason));
     };
     const lost = (detail: string, limit: boolean) => {
-      if (told) return;
+      if (told || allHere) return;
       told = true;
       if (ready) return finish(closing ? null : limit ? "limit" : "dropped", detail);
       if (backup || over) return finish(limit ? "limit" : "unsupported", detail);

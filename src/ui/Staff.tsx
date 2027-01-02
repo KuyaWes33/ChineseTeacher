@@ -27,13 +27,13 @@ const model = (tones: Tone[], i: number): Point[] => {
   return shape.map((y, k) => ({ x: from + ((to - from) * k) / (shape.length - 1), y }));
 };
 
-type Props = { words: Word[]; showMeanings?: boolean; draw?: boolean };
+type Props = { words: Word[]; showMeanings?: boolean };
 
 /**
  * The five printed lines teachers use for tones, with each syllable in its own column:
  * the green shape shows how the voice moves, and each one lights up as it is spoken.
  */
-export function Staff({ words, showMeanings = true, draw = false }: Props) {
+export function Staff({ words, showMeanings = true }: Props) {
   const columns = words.flatMap((w) => (w.blank || w.name ? [null] : w.syllables));
   // A blank breaks the phrase, so tones on either side of it don't affect each other.
   const tones = columns.map((c) => c?.tone ?? null);
@@ -57,8 +57,7 @@ export function Staff({ words, showMeanings = true, draw = false }: Props) {
               <svg
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
-                className={[draw && "drawn", whole === spokenAt[i] && "lit"].filter(Boolean).join(" ") || undefined}
-                style={draw ? { animationDelay: `${0.25 + i * 0.55}s` } : undefined}
+                className={whole === spokenAt[i] ? "lit" : undefined}
               >
                 <path className="model" d={curve(spoken[i]!)} />
               </svg>

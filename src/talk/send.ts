@@ -40,7 +40,9 @@ async function post<T>(body: object): Promise<T> {
 }
 
 export const send = (body: TalkRequest) => post<Reply>(body);
-export const getPass = (scene: SceneId, backup: boolean) => post<{ token: string; model: string }>({ want: "call", scene, backup });
+/** What to open a line for: a conversation, or a proverb told as a story. */
+export type Ask = { scene: SceneId; done: string[] } | { story: string };
+export const getPass = (ask: Ask, backup: boolean) => post<{ token: string; model: string }>({ want: "call", ...ask, backup });
 /** The phrases worth remembering from a call. Long calls are cut to the server's limits, keeping the end. */
 export const getRecap = async (lines: Line[]) =>
   (await post<{ fixes: Fix[] }>({ want: "recap", lines: lines.slice(-100).map((l) => ({ who: l.who, text: l.text.slice(0, 300) })) })).fixes;

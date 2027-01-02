@@ -3,18 +3,16 @@ import type { SceneId } from "../../api/talk";
 import { ALL_PHRASES } from "../content/lessons";
 import { PROVERBS } from "../content/proverbs";
 import { filled, hanziOf, pinyinOf, type Lesson } from "../content/types";
-import type { Progress, Stage } from "../progress";
+import { finished, type Progress, type Stage } from "../progress";
 import { CheckStep } from "./CheckStep";
 import { Flower } from "./marks";
 import { PhraseStep } from "./PhraseStep";
-import { Squares } from "./ProverbView";
+import { Saying } from "./Saying";
 import { StoryStep } from "./StoryStep";
 
 const STAGE_NAMES: Record<Stage, string> = { watch: "Watch", listen: "Listen", understand: "Understand", talk: "Talk" };
-/** The single-file preview has no server behind it, so there is nobody to talk to. */
-const CAN_TALK = import.meta.env.MODE !== "page";
 /** Loaded when opened, because its pinyin dictionary is as big as the rest of the app. */
-const TalkStep = import.meta.env.MODE !== "page" ? lazy(() => import("./TalkStep")) : () => null;
+const TalkStep = lazy(() => import("./TalkStep"));
 
 type Props = {
   lesson: Lesson;
@@ -29,7 +27,7 @@ type Props = {
 export function LessonView({ lesson, only, progress, update, onClose, onProverb }: Props) {
   const phrases = only ? ALL_PHRASES.filter((p) => only.includes(p.id)) : lesson.phrases;
   const checks = only ? [] : lesson.checks;
-  const count: Record<Stage, number> = { watch: !only && lesson.story ? 1 : 0, listen: phrases.length, understand: checks.length, talk: only || !CAN_TALK ? 0 : 1 };
+  const count: Record<Stage, number> = { watch: !only && lesson.story ? 1 : 0, listen: phrases.length, understand: checks.length, talk: only ? 0 : 1 };
   const stages = (Object.keys(count) as Stage[]).filter((s) => count[s] > 0);
   const place = !only && progress.place?.lesson === lesson.id ? progress.place : null;
   const resume = place && place.at < (count[place.stage] ?? 0) ? place : null;
@@ -129,7 +127,7 @@ export function LessonView({ lesson, only, progress, update, onClose, onProverb 
         )}
         {stage === "talk" && (
           <Suspense fallback={<p className="column">Opening…</p>}>
-            <TalkStep scene={lesson.id as SceneId} pretend={lesson.pretend} onNext={() => forward(null, true)} />
+            <TalkStep scene={lesson.id as SceneId} done={finished(progress)} pretend={lesson.pretend} onNext={() => forward(null, true)} />
           </Suspense>
         )}
         {stage === "done" && <Done lesson={lesson} missed={missed} practice={!!only} flowers={progress.flowers.length} onClose={onClose} onProverb={onProverb} />}
@@ -153,7 +151,7 @@ function Done({ lesson, missed, practice, flowers, onClose, onProverb }: Pick<Pr
       <p>
         {practice
           ? items.length
-            ? "A few are still tricky. They’ll be waiting on the first page."
+            ? "A few are still tricky. They’ll be waiting on the Lessons page."
             : "Nothing left to go back over."
           : lesson.done}
       </p>
@@ -176,15 +174,15 @@ function Done({ lesson, missed, practice, flowers, onClose, onProverb }: Pick<Pr
       {saying && (
         <section className="keep">
           <h2>A saying to keep</h2>
-          <Squares proverb={saying} />
+          <Saying proverb={saying} />
           <button type="button" className="plain" onClick={() => onProverb(saying.id)}>
-            See what it means
+            Hear its story
           </button>
         </section>
       )}
       <div className="actions end">
         <button type="button" className="go" onClick={onClose}>
-          Back to the first page
+          Back to the lessons
         </button>
       </div>
     </div>

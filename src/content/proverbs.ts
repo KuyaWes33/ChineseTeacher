@@ -115,7 +115,3 @@ export const PROVERBS: Proverb[] = [
     story: "It’s from the opening lines of the Analects, the sayings of Confucius.",
   },
 ];
-
-/** The same one all day, and a new one tomorrow. */
-export const todays = (now = new Date()) =>
-  PROVERBS[Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / 86_400_000) % PROVERBS.length];

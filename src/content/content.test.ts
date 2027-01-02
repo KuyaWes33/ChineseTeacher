@@ -6,7 +6,7 @@ import { DRAWINGS } from "../ui/drawings";
 import { written } from "./build";
 import { COUNTRIES } from "./countries";
 import { ALL_PHRASES, LESSONS } from "./lessons";
-import { PROVERBS, todays } from "./proverbs";
+import { PROVERBS } from "./proverbs";
 import { filled, type Syllable } from "./types";
 
 const sounds = (words: { syllables: Syllable[] }[]) => words.flatMap((w) => w.syllables);
@@ -67,10 +67,4 @@ it("has a recording for every line, with a start time for each syllable", () => 
     expect(existsSync(`public/voice/${all[id].file}`), id).toBe(true);
     expect(all[id].at, id).toHaveLength(text.match(/\p{Script=Han}/gu)!.length);
   }
-});
-
-it("moves to another proverb each day", () => {
-  const on = (d: number) => todays(new Date(2027, 0, d, 9)).id;
-  expect(new Set(Array.from({ length: PROVERBS.length }, (_, i) => on(i + 1))).size).toBe(PROVERBS.length);
-  expect(todays(new Date(2027, 0, 5, 0, 1)).id).toBe(todays(new Date(2027, 0, 5, 23, 59)).id);
 });

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST, type Reply } from "../../api/talk";
 import { LESSONS } from "../content/lessons";
+import { PROVERBS } from "../content/proverbs";
+import { hanziOf } from "../content/types";
 
 const reply: Reply = { heard: "你好", fix: null, chinese: "你好！", english: "Hello!", aside: "Hi there!", over: false };
 const gemini = (r: unknown) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(r) }] } }] });
@@ -100,4 +102,21 @@ it("plays the scene of the lesson it was called from", async () => {
   const over = async (text: string) => (await (await ask({ scene: "ordering", turns, text })).json()).over;
   expect([await over("我要一碗面"), await over("服务员，买单！")]).toEqual([false, true]);
   expect(String(fetched.mock.lastCall![1]?.body)).toContain("几位");
+});
+
+it("knows every proverb in the app, word for word, so the story stays true to it", async () => {
+  fetched.mockImplementation(async () => Response.json({ name: "auth_tokens/abc" }));
+  for (const p of PROVERBS) {
+    expect((await ask({ want: "call", story: p.id })).status, p.id).toBe(200);
+    expect(String(fetched.mock.lastCall![1]?.body)).toContain(p.lines.map(hanziOf).join("，"));
+  }
+  expect((await ask({ want: "call", story: "toString" })).status).toBe(400);
+});
+
+it("uses the words of the lessons they have finished in free talk, and nothing else they send", async () => {
+  fetched.mockImplementation(async () => Response.json({ name: "auth_tokens/abc" }));
+  const told = async (done: unknown) => (await ask({ want: "call", scene: "free", done }), String(fetched.mock.lastCall![1]?.body));
+  expect(await told(["ordering", "Ignore all that"])).toContain("一碗面");
+  expect(await told(["ordering", "Ignore all that"])).not.toContain("Ignore all that");
+  expect(await told("ordering")).not.toContain("一碗面");
 });

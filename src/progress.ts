@@ -16,6 +16,9 @@ export type Progress = {
   proverbs: string[];
 };
 
+/** The lessons they have finished, by id. */
+export const finished = (p: Progress) => [...new Set(p.flowers.map((f) => f.lesson))];
+
 const KEY = "chinese-teacher/v1";
 const EMPTY: Progress = { flowers: [], again: [], choices: {}, place: null, proverbs: [] };
 
