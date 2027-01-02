@@ -1,12 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { Lesson } from "../content/types";
-import { addPitches, rangeOf, type Progress, type Stage } from "../progress";
+import type { Progress, Stage } from "../progress";
 import { CheckStep } from "./CheckStep";
-import { DrillStep } from "./DrillStep";
 import { Flower } from "./marks";
 import { PhraseStep } from "./PhraseStep";
 
-const STAGE_NAMES: Record<Stage, string> = { listen: "Listen", tones: "Tones", understand: "Understand", talk: "Talk" };
+const STAGE_NAMES: Record<Stage, string> = { listen: "Listen", understand: "Understand", talk: "Talk" };
 /** The single-file preview has no server behind it, so there is nobody to talk to. */
 const CAN_TALK = import.meta.env.MODE !== "page";
 /** Loaded when opened, because its pinyin dictionary is as big as the rest of the app. */
@@ -14,7 +13,7 @@ const TalkStep = import.meta.env.MODE !== "page" ? lazy(() => import("./TalkStep
 
 type Props = {
   lesson: Lesson;
-  /** When set, only these phrases and drills are practised. */
+  /** When set, only these phrases are practised. */
   only: string[] | null;
   progress: Progress;
   update: (change: (p: Progress) => Progress) => void;
@@ -23,9 +22,8 @@ type Props = {
 
 export function LessonView({ lesson, only, progress, update, onClose }: Props) {
   const phrases = only ? lesson.phrases.filter((p) => only.includes(p.id)) : lesson.phrases;
-  const drills = only ? lesson.drills.filter((d) => only.includes(d.id)) : lesson.drills;
   const checks = only ? [] : lesson.checks;
-  const count: Record<Stage, number> = { listen: phrases.length, tones: drills.length, understand: checks.length, talk: only || !CAN_TALK ? 0 : 1 };
+  const count: Record<Stage, number> = { listen: phrases.length, understand: checks.length, talk: only || !CAN_TALK ? 0 : 1 };
   const stages = (Object.keys(count) as Stage[]).filter((s) => count[s] > 0);
   const place = only ? null : progress.place;
   const resume = place && place.at < (count[place.stage] ?? 0) ? place : null;
@@ -63,7 +61,7 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
   const last = stage !== "done" && at + 1 === count[stage];
   const following = stage !== "done" ? stages[stages.indexOf(stage) + 1] : undefined;
   const nextLabel = (thing: string) =>
-    !last ? `Next ${thing}` : following === "tones" ? "On to tones" : following === "understand" ? "On to understanding" : following === "talk" ? "On to talking" : "Finish";
+    !last ? `Next ${thing}` : following === "understand" ? "On to understanding" : following === "talk" ? "On to talking" : "Finish";
 
   return (
     <main className="lesson">
@@ -110,16 +108,6 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
             onBack={at > 0 ? () => setAt(at - 1) : undefined}
           />
         )}
-        {stage === "tones" && (
-          <DrillStep
-            key={drills[at].id}
-            drill={drills[at]}
-            range={rangeOf(progress.pitches)}
-            onPitches={(got) => update((p) => ({ ...p, pitches: addPitches(p.pitches, got) }))}
-            next={nextLabel("sound")}
-            onNext={(gotIt) => (gotIt === null ? forward(null, false) : forward(drills[at].id, gotIt))}
-          />
-        )}
         {stage === "understand" && (
           <CheckStep
             key={checks[at].id}
@@ -141,10 +129,8 @@ export function LessonView({ lesson, only, progress, update, onClose }: Props) {
 }
 
 function Done({ lesson, missed, practice, flowers, onClose }: { lesson: Lesson; missed: string[]; practice: boolean; flowers: number; onClose: () => void }) {
-  const items = [
-    ...lesson.phrases.filter((p) => missed.includes(p.id)).map((p) => ({ id: p.id, hanzi: p.words.map((w) => (w.blank ? "…" : w.syllables.map((s) => s.hanzi).join(""))).join(""), says: p.words.map((w) => (w.blank ? "…" : w.syllables.map((s) => s.pinyin).join(""))).join(" "), means: p.english })),
-    ...lesson.drills.filter((d) => missed.includes(d.id)).map((d) => ({ id: d.id, hanzi: d.syllables.map((s) => s.hanzi).join(""), says: d.syllables.map((s) => s.pinyin).join(""), means: d.meaning })),
-  ];
+  const items = lesson.phrases
+    .filter((p) => missed.includes(p.id)).map((p) => ({ id: p.id, hanzi: p.words.map((w) => (w.blank ? "…" : w.syllables.map((s) => s.hanzi).join(""))).join(""), says: p.words.map((w) => (w.blank ? "…" : w.syllables.map((s) => s.pinyin).join(""))).join(" "), means: p.english }));
   return (
     <div className="column done">
       {!practice && <Flower className="stamp" />}

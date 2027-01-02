@@ -1,7 +1,8 @@
-import type { Syllable as Heard, Point } from "../tone/judge";
 import { shapeFor, type Tone } from "../tone/shapes";
 import type { Word } from "../content/types";
 import { say } from "../audio/say";
+
+type Point = { x: number; y: number };
 
 const TOP = 14;
 const GAP = 18;
@@ -25,13 +26,13 @@ const model = (tones: Tone[], i: number): Point[] => {
   return shape.map((y, k) => ({ x: from + ((to - from) * k) / (shape.length - 1), y }));
 };
 
-type Props = { words: Word[]; heard?: Heard[] | null; canPlay: boolean; showMeanings?: boolean; draw?: boolean; large?: boolean };
+type Props = { words: Word[]; canPlay: boolean; showMeanings?: boolean; draw?: boolean };
 
 /**
  * The five printed lines teachers use for tones, with each syllable in its own column:
- * the green shape is the model, the blue line is the learner.
+ * the green shape shows how the voice moves.
  */
-export function Staff({ words, heard, canPlay, showMeanings = true, draw = false, large = false }: Props) {
+export function Staff({ words, canPlay, showMeanings = true, draw = false }: Props) {
   const columns = words.flatMap((w) => (w.blank || w.name ? [null] : w.syllables));
   // A blank breaks the phrase, so tones on either side of it don't affect each other.
   const tones = columns.map((c) => c?.tone ?? null);
@@ -43,7 +44,7 @@ export function Staff({ words, heard, canPlay, showMeanings = true, draw = false
   let col = 1;
 
   return (
-    <div className={large ? "staff staff-large" : "staff"} style={{ "--n": columns.length } as React.CSSProperties}>
+    <div className="staff" style={{ "--n": columns.length } as React.CSSProperties}>
       <div className="staff-row staff-tones" aria-hidden="true">
         {columns.map((_, i) => (
           <div key={i}>
@@ -55,17 +56,6 @@ export function Staff({ words, heard, canPlay, showMeanings = true, draw = false
                 style={draw ? { animationDelay: `${0.25 + i * 0.55}s` } : undefined}
               >
                 <path className="model" d={curve(spoken[i]!)} />
-              </svg>
-            )}
-            {heard?.[i] && (
-              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="drawn" style={{ animationDelay: `${i * 0.5}s` }}>
-                {heard[i].line.map((stroke, k) => (
-                  <path
-                    key={k}
-                    className="voice"
-                    d={curve(stroke.filter((_, n) => n % 3 === 0 || n === stroke.length - 1).map((p) => ({ x: 0.16 + p.x * 0.68, y: p.y })))}
-                  />
-                ))}
               </svg>
             )}
           </div>

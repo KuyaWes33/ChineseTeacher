@@ -37,4 +37,16 @@ function raiseThirds(words: Word[]): Word[] {
   });
 }
 
+/** Splits a line that mixes Chinese and English, pairing each character with its pinyin. */
+export function withPinyin(line: string): { text: string; pinyin?: string }[] {
+  const parts: { text: string; pinyin?: string }[] = [];
+  for (const c of pinyin(line, { type: "all" })) {
+    const last = parts.at(-1);
+    if (c.isZh) parts.push({ text: c.origin, pinyin: c.pinyin });
+    else if (last && last.pinyin === undefined) last.text += c.origin;
+    else parts.push({ text: c.origin });
+  }
+  return parts;
+}
+
 export const readAloud = (line: string) => pinyin(line, { nonZh: "consecutive" }).replace(/\s+([，。？！,.?!])/g, "$1");

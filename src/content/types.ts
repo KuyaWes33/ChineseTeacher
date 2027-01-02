@@ -8,8 +8,6 @@ export type Word = { syllables: Syllable[]; meaning: string; blank?: boolean; na
 
 export type Phrase = { id: string; english: string; words: Word[]; note: string; pickCountry?: boolean };
 
-export type Drill = { id: string; meaning: string; syllables: (Syllable & { tone: 1 | 2 | 3 | 4 })[]; aim: string };
-
 export type Check = {
   id: string;
   phrase: string;
@@ -18,7 +16,7 @@ export type Check = {
   why: string;
 };
 
-export type Lesson = { id: string; title: string; about: string; phrases: Phrase[]; drills: Drill[]; checks: Check[] };
+export type Lesson = { id: string; title: string; about: string; phrases: Phrase[]; checks: Check[] };
 
 export const hanziOf = (words: Word[]) => words.filter((w) => !w.blank).flatMap((w) => w.syllables.map((s) => s.hanzi)).join("");
 export const pinyinOf = (words: Word[]) =>

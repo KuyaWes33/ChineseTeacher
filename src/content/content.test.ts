@@ -11,7 +11,7 @@ function written(pinyin: string): Tone {
 }
 
 const phraseLines = meeting.phrases.map((p) => p.words.flatMap((w) => w.syllables));
-const lines: Syllable[][] = [...phraseLines, ...meeting.drills.map((d) => d.syllables), ...COUNTRIES.map((c) => c.syllables)];
+const lines: Syllable[][] = [...phraseLines, ...COUNTRIES.map((c) => c.syllables)];
 
 it("gives every syllable one character and the tone its mark shows", () => {
   for (const line of lines) {
@@ -31,7 +31,7 @@ it("has one right answer per question, about a phrase that exists", () => {
   }
 });
 
-it("uses a different id for every phrase and drill", () => {
-  const ids = [...meeting.phrases, ...meeting.drills].map((x) => x.id);
+it("uses a different id for every phrase", () => {
+  const ids = meeting.phrases.map((x) => x.id);
   expect(new Set(ids).size).toBe(ids.length);
 });

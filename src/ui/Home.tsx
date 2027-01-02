@@ -17,7 +17,7 @@ export function Home({ progress, onStart, onPractise }: { progress: Progress; on
       <section className="cover">
         <div className="cover-text">
           <h1>Chinese Teacher</h1>
-          <p>Short phrases for real conversations. Hear them, say them out loud, and see how your tones land.</p>
+          <p>Short phrases for real conversations. Hear them, say them out loud, and get used to answering.</p>
         </div>
         <Staff words={meeting.phrases[0].words} canPlay={voice === "ready"} showMeanings={false} draw />
         <div className="cover-text">

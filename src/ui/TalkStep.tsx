@@ -1,100 +1,79 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { TalkProblem, TalkRequest, Turn } from "../../api/talk";
-import { ONE_SENTENCE, record, type MicProblem, type Recording } from "../audio/mic";
+import type { Fix, Line } from "../../api/talk";
 import { hush, say, useVoice } from "../audio/say";
 import { PARTNER } from "../content/talk";
-import { hasCode, hasVoice, send, setCode, toWav } from "../talk/send";
-import { readAloud, toSentences } from "../talk/words";
-import { Staff } from "./Staff";
+import { startCall, type Call, type CallProblem } from "../talk/call";
+import { getRecap, hasCode, setCode } from "../talk/send";
+import { readAloud, withPinyin } from "../talk/words";
+import { TurnsStep } from "./TurnsStep";
+import { VoiceStaff } from "./VoiceStaff";
 
-const PROBLEMS: Record<Exclude<TalkProblem, "code"> | MicProblem | "silent", string> = {
-  setup: "The conversation partner isn’t set up on this site yet. The README explains how to add the key and access code.",
-  busy: "Xiǎo Lín didn’t answer. The AI service is busy or you’re offline. Wait a moment, then try again.",
-  limit: "Today’s free talking time is used up. It opens again tomorrow.",
-  bad: "That message couldn’t be sent. Try a shorter one.",
-  silent: "I didn’t hear a voice. Check your microphone, then press Answer and speak up.",
-  blocked: "The microphone is blocked. Allow it for this page in your browser, or type your answer instead.",
-  missing: "No microphone found. Plug one in, or type your answer instead.",
+const PROBLEMS: Record<Exclude<CallProblem, "code">, string> = {
+  setup: "Calls aren’t set up on this site yet, or Google refused the key. The README explains how to add it.",
+  busy: "The AI service is busy or you’re offline. Wait a moment, then call again.",
+  limit: "The free calling time is used up for now. Try again later, or take turns instead.",
+  bad: "Something went wrong starting the call. Call again.",
+  blocked: "The microphone is blocked. Allow it for this page in your browser, then call again.",
+  missing: "No microphone found. Plug one in, then call again.",
+  unsupported: "The call couldn’t connect. Call again, or take turns instead.",
+  dropped: "The call was cut off. You can call again.",
 };
 
-/** The server takes no more turns than this. */
-const LONGEST_CHAT = 24;
+type View = "start" | "calling" | "call" | "recap" | "turns";
 
 export default function TalkStep({ onNext }: { onNext: () => void }) {
-  const voice = useVoice();
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [phase, setPhase] = useState<"idle" | "opening" | "listening" | "waiting">("idle");
-  const [problem, setProblem] = useState<keyof typeof PROBLEMS | null>(null);
+  const [view, setView] = useState<View>("start");
   const [needCode, setNeedCode] = useState(!hasCode());
   const [wrongCode, setWrongCode] = useState(false);
-  const [showEnglish, setShowEnglish] = useState(false);
-  const [typing, setTyping] = useState(false);
-  const [unanswered, setUnanswered] = useState<{ what: Omit<TalkRequest, "turns">; so_far: Turn[] } | null>(null);
-  const meter = useRef<HTMLSpanElement>(null);
-  const rec = useRef<Recording | null>(null);
-  const alive = useRef(true);
+  const [problem, setProblem] = useState<{ kind: keyof typeof PROBLEMS; detail: string } | null>(null);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [call, setCall] = useState<Call | null>(null);
+  const current = useRef<Call | null>(null);
 
   useEffect(() => {
-    alive.current = true;
+    const leave = () => {
+      const c = current.current;
+      current.current = null;
+      c?.end();
+    };
+    addEventListener("pagehide", leave);
     return () => {
-      alive.current = false;
-      rec.current?.cancel();
-      hush();
+      removeEventListener("pagehide", leave);
+      leave();
     };
   }, []);
 
-  const now = turns.at(-1);
-  const over = !!now?.reply.over || turns.length >= LONGEST_CHAT;
-  const fixes = turns.flatMap((t) => (t.reply.fix ? [t.reply.fix] : []));
+  const askCode = () => {
+    setWrongCode(true);
+    setNeedCode(true);
+    setView("start");
+  };
 
-  async function ask(what: Omit<TalkRequest, "turns">, so_far: Turn[] = turns) {
-    setPhase("waiting");
-    setProblem(null);
-    setUnanswered(null);
-    try {
-      const reply = await send({ ...what, turns: so_far });
-      if (!alive.current) return;
-      setTurns([...so_far, { heard: so_far.length ? reply.heard : "", reply }]);
-      setShowEnglish(false);
-      say(reply.chinese);
-    } catch (e) {
-      if (!alive.current) return;
-      if (e === "code") {
-        setWrongCode(hasCode());
-        setNeedCode(true);
-      } else {
-        const why = typeof e === "string" && e in PROBLEMS ? (e as keyof typeof PROBLEMS) : "busy";
-        setProblem(why);
-        // Keep what they said, so nobody has to say it twice because the service was busy.
-        if (why === "busy") setUnanswered({ what, so_far });
-      }
-    } finally {
-      if (alive.current) setPhase("idle");
-    }
-  }
-
-  async function answer() {
-    if (phase === "listening") return rec.current?.stop();
-    if (phase !== "idle") return;
+  function dial() {
+    if (current.current) return;
     hush();
     setProblem(null);
-    setPhase("opening");
-    try {
-      const r = await record((level) => meter.current?.style.setProperty("--level", level.toFixed(2)), ONE_SENTENCE);
-      rec.current = r;
-      if (!alive.current) return r.cancel();
-      setPhase("listening");
-      const take = await r.done;
-      if (!take || !alive.current) return;
-      if (hasVoice(take)) return void (await ask({ audio: toWav(take) }));
-      setProblem("silent");
-      setPhase("idle");
-    } catch (e) {
-      if (!alive.current) return;
-      setProblem(e === "missing" ? "missing" : "blocked");
-      setTyping(true);
-      setPhase("idle");
-    }
+    setLines([]);
+    setView("calling");
+    let said: Line[] = [];
+    const c: Call = startCall({
+      onLines: (l) => {
+        said = l;
+        setLines(l);
+      },
+      onReady: () => setView("call"),
+      onEnd: (why, detail) => {
+        // Cleared first when the learner leaves the page, so nothing more is shown.
+        if (current.current !== c) return;
+        current.current = null;
+        setCall(null);
+        if (why === "code") return askCode();
+        if (why) setProblem({ kind: why, detail });
+        setView(said.some((l) => l.who === "you") ? "recap" : "start");
+      },
+    });
+    current.current = c;
+    setCall(c);
   }
 
   function submitCode(e: FormEvent<HTMLFormElement>) {
@@ -106,184 +85,170 @@ export default function TalkStep({ onNext }: { onNext: () => void }) {
     setNeedCode(false);
   }
 
-  function submitText(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const text = String(new FormData(form).get("text") ?? "").trim();
-    if (!text || phase !== "idle") return;
-    form.reset();
-    void ask({ text });
-  }
-
   const trouble = problem && (
-    <>
-      <p>{PROBLEMS[problem]}</p>
-      {problem === "busy" && unanswered && (
-        <button type="button" className="plain" onClick={() => ask(unanswered.what, unanswered.so_far)}>
-          Try again
-        </button>
-      )}
-    </>
+    <div role="alert">
+      <p>{PROBLEMS[problem.kind]}</p>
+      {problem.detail && <p className="soft">What the service said: {problem.detail}</p>}
+    </div>
   );
 
-  if (!now) {
-    return (
-      <div className="column">
-        <h1 tabIndex={-1}>You’re at a party, and {PARTNER.pinyin} wants to meet you</h1>
-        <p>
-          Say hello, swap names, and find out where you’re each from. Take your time. If you get stuck, ask for help in English.
-        </p>
-        <p className="notice">
-          This part isn’t private. Your recordings go to Google’s AI so {PARTNER.pinyin} can understand you, and Google may keep
-          them to improve its products. Use a made-up name, and leave out anything personal.
-        </p>
-        {needCode ? (
-          <form className="field" onSubmit={submitCode}>
-            <label htmlFor="code">Access code</label>
-            <input id="code" name="code" autoComplete="off" autoCapitalize="none" required />
-            <button type="submit" className="go">
-              Save code
-            </button>
-            {wrongCode && <p role="alert">That code isn’t right. Check it with whoever runs this site.</p>}
-          </form>
-        ) : (
-          <div className="actions">
-            <button type="button" className="go" disabled={phase !== "idle"} onClick={() => ask({}, [])}>
-              {phase === "waiting" ? `${PARTNER.pinyin} is coming over…` : "Start talking"}
-            </button>
-          </div>
-        )}
-        <div className="feedback" role="status">
-          {trouble}
-        </div>
-        <div className="actions end">
-          <button type="button" className="quiet" onClick={onNext}>
-            Finish without talking
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (view === "turns") return <TurnsStep onNext={onNext} onWrongCode={askCode} />;
+  if (view === "recap") return <Recap lines={lines} trouble={trouble} onAgain={dial} onNext={onNext} />;
+  if (call && view === "call") return <OnCall call={call} lines={lines} />;
 
   return (
-    <>
-      <div className="column talk-said">
-        <h1 tabIndex={-1} className="hidden">
-          Talking with {PARTNER.pinyin}
-        </h1>
-        {now.heard && (
-          <p className="you">
-            You said: <span className="mixed">{now.heard}</span>
-          </p>
-        )}
-        {now.reply.fix && (
-          <div className="fix">
-            <p className="mixed">{now.reply.fix.chinese}</p>
-            <p>{readAloud(now.reply.fix.chinese)}</p>
-            <p>{now.reply.fix.why}</p>
-            {voice === "ready" && (
-              <button type="button" className="plain" onClick={() => say(now.reply.fix!.chinese, true)}>
-                Hear the right way
-              </button>
-            )}
-          </div>
-        )}
-        <p>
-          <strong>{PARTNER.pinyin}:</strong> {now.reply.aside}
-        </p>
-      </div>
-      <div className={phase === "waiting" ? "talk-reply faded" : "talk-reply"}>
-        {toSentences(now.reply.chinese).map((words, i) => (
-          <Staff key={`${turns.length}-${i}`} words={words} canPlay={voice === "ready"} showMeanings={false} />
-        ))}
-      </div>
-      <div className="column">
-        <div className="actions">
-          <button type="button" className="plain" disabled={voice !== "ready" || phase === "listening"} onClick={() => say(now.reply.chinese, true)}>
-            Hear it slowly
+    <div className="column">
+      <h1 tabIndex={-1}>Talk with {PARTNER.pinyin}, live</h1>
+      <p>
+        Pretend you’ve just met at a party. Talk in Chinese or English, and {PARTNER.pinyin} talks back. You can interrupt, joke,
+        or say you’re lost. Headphones help.
+      </p>
+      <p className="notice">
+        This part isn’t private. Your voice goes to Google’s AI, and Google may keep it to improve its products. Use a made-up
+        name, and leave out anything personal.
+      </p>
+      {needCode ? (
+        <form className="field" onSubmit={submitCode}>
+          <label htmlFor="code">Access code</label>
+          <input id="code" name="code" autoComplete="off" autoCapitalize="none" required />
+          <button type="submit" className="go">
+            Save code
           </button>
-          {showEnglish ? (
-            <p className="english">{now.reply.english}</p>
+          {wrongCode && <p role="alert">That code isn’t right. Check it with whoever runs this site.</p>}
+        </form>
+      ) : (
+        <div className="actions">
+          <button type="button" className="go" disabled={view === "calling"} onClick={dial}>
+            {view === "calling" ? "Calling…" : `Call ${PARTNER.pinyin}`}
+          </button>
+          {view === "calling" ? (
+            <button type="button" className="quiet" onClick={() => call?.end()}>
+              Cancel
+            </button>
           ) : (
-            <button type="button" className="quiet" onClick={() => setShowEnglish(true)}>
-              Show English
+            <button type="button" className="quiet" onClick={() => setView("turns")}>
+              Take turns instead
             </button>
           )}
         </div>
-
-        {over ? (
-          <>
-            {fixes.length > 0 && (
-              <section>
-                <h2>Worth remembering</h2>
-                <ul className="missed">
-                  {fixes.map((f, i) => (
-                    <li key={i}>
-                      <span className="mixed">{f.chinese}</span>
-                      <span>{readAloud(f.chinese)}</span>
-                      <span>{f.why}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            <div className="actions end">
-              <button type="button" className="go" onClick={onNext}>
-                Finish
-              </button>
-              <button type="button" className="quiet" disabled={phase !== "idle"} onClick={() => ask({}, [])}>
-                Talk again
-              </button>
-            </div>
-          </>
-        ) : (
-          typing && (
-              <form className="field" onSubmit={submitText}>
-                <label htmlFor="text">Your answer</label>
-                <input id="text" name="text" maxLength={200} autoComplete="off" placeholder="Chinese, pinyin or English" />
-                <button type="submit" className="plain" disabled={phase !== "idle"}>
-                  Send
-                </button>
-              </form>
-          )
-        )}
-        <div className="feedback" role="status">
-          {trouble}
-        </div>
-      </div>
-      {!over && (
-        <>
-            <div className="actions answer">
-              <button
-                type="button"
-                className={phase === "listening" ? "go live" : "go"}
-                onClick={answer}
-                disabled={phase === "opening" || phase === "waiting"}
-              >
-                <span ref={meter} className="meter" aria-hidden="true" />
-                {phase === "listening"
-                  ? "Listening. Press when done"
-                  : phase === "waiting"
-                    ? `${PARTNER.pinyin} is thinking…`
-                    : phase === "opening"
-                      ? "Opening the microphone"
-                      : "Answer"}
-              </button>
-              {!typing && (
-                <button type="button" className="quiet" onClick={() => setTyping(true)}>
-                  Type instead
-                </button>
-              )}
-            </div>
-          <div className="column">
-            <div className="actions">
-              <button type="button" className="quiet" onClick={onNext}>
-                End the chat
-              </button>
-            </div>
-          </div>
-        </>
       )}
+      <div className="feedback">{trouble}</div>
+      <div className="actions end">
+        <button type="button" className="quiet" onClick={onNext}>
+          Finish without talking
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function OnCall({ call, lines }: { call: Call; lines: Line[] }) {
+  const [talking, setTalking] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setTalking(call.talking()), 120);
+    return () => clearInterval(t);
+  }, [call]);
+  const shown = lines.slice(-2);
+
+  return (
+    <>
+      <div className="column">
+        <h1 tabIndex={-1} className="call-status">
+          {talking ? `${PARTNER.pinyin} is talking` : lines.length ? "Your turn. Just talk" : `${PARTNER.pinyin} is picking up…`}
+        </h1>
+      </div>
+      <VoiceStaff call={call} />
+      <div className="column captions">
+        {shown.map((l, i) => (
+          <p key={lines.length - shown.length + i} className={l.who === "you" ? "you" : "hers"}>
+            <span className="hidden">{l.who === "you" ? "You: " : `${PARTNER.pinyin}: `}</span>
+            <Annotated text={l.text} />
+          </p>
+        ))}
+      </div>
+      <div className="actions answer">
+        <button type="button" className="go" onClick={call.end}>
+          End call
+        </button>
+        <button type="button" className="plain" onClick={() => call.nudge("They didn't follow. Say your last Mandarin again, much more slowly, and what it means in English.")}>
+          Slower
+        </button>
+        <button type="button" className="plain" onClick={() => call.nudge("They are stuck. In English, tell them what they could say now, then say that Mandarin slowly so they can copy it.")}>
+          I’m stuck
+        </button>
+      </div>
     </>
+  );
+}
+
+/** Chinese with its pinyin above, and English left alone. */
+function Annotated({ text }: { text: string }) {
+  return withPinyin(text).map((p, i) =>
+    p.pinyin === undefined ? (
+      <span key={i}>{p.text}</span>
+    ) : (
+      <ruby key={i} lang="zh-Hans">
+        {p.text}
+        <rt>{p.pinyin}</rt>
+      </ruby>
+    ),
+  );
+}
+
+function Recap({ lines, trouble, onAgain, onNext }: { lines: Line[]; trouble: React.ReactNode; onAgain: () => void; onNext: () => void }) {
+  const voice = useVoice();
+  const [fixes, setFixes] = useState<Fix[] | "looking" | "none">("looking");
+  useEffect(() => {
+    let here = true;
+    getRecap(lines).then(
+      (f) => here && setFixes(f),
+      () => here && setFixes("none"),
+    );
+    return () => {
+      here = false;
+      hush();
+    };
+  }, [lines]);
+
+  return (
+    <div className="column">
+      <h1 tabIndex={-1}>You just had a conversation in Chinese</h1>
+      {trouble}
+      <section aria-live="polite">
+        {fixes === "looking" ? (
+          <p>Looking back over your call…</p>
+        ) : fixes === "none" ? (
+          <p>The notes from this call couldn’t be written this time.</p>
+        ) : fixes.length === 0 ? (
+          <p>Nothing to fix this time.</p>
+        ) : (
+          <>
+            <h2>Worth remembering</h2>
+            <ul className="missed">
+              {fixes.map((f, i) => (
+                <li key={i}>
+                  <span className="mixed">{f.chinese}</span>
+                  <span>{readAloud(f.chinese)}</span>
+                  {voice === "ready" && (
+                    <button type="button" className="quiet" onClick={() => say(f.chinese, true)}>
+                      Hear it
+                    </button>
+                  )}
+                  <span className="why">{f.why}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+      <div className="actions end">
+        <button type="button" className="go" onClick={onNext}>
+          Finish
+        </button>
+        <button type="button" className="quiet" onClick={onAgain}>
+          Call again
+        </button>
+      </div>
+    </div>
   );
 }

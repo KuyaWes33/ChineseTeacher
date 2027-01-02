@@ -7,9 +7,6 @@ const word = (hanzi: string, pinyin: string, tones: Tone[], meaning: string): Wo
   syllables: syl(hanzi, pinyin, tones),
   meaning,
 });
-const drillSyl = (hanzi: string, pinyin: string, tones: (1 | 2 | 3 | 4)[]) =>
-  pinyin.split(" ").map((p, i) => ({ hanzi: [...hanzi][i], pinyin: p, tone: tones[i] }));
-
 export const meeting: Lesson = {
   id: "meeting",
   title: "Meeting someone",
@@ -82,16 +79,6 @@ export const meeting: Lesson = {
       words: [word("再", "zài", [4], "again"), word("见", "jiàn", [4], "see")],
       note: "Literally “see you again”. Both syllables fall.",
     },
-  ],
-  drills: [
-    { id: "gao", meaning: "tall, high", syllables: drillSyl("高", "gāo", [1]), aim: "High and flat, like holding one note." },
-    { id: "ren", meaning: "person", syllables: drillSyl("人", "rén", [2]), aim: "Rise from the middle, like asking “huh?”" },
-    { id: "ni", meaning: "you", syllables: drillSyl("你", "nǐ", [3]), aim: "Dip as low as you can, then let it lift a little." },
-    { id: "jiao", meaning: "to be called", syllables: drillSyl("叫", "jiào", [4]), aim: "Start high and drop fast, like a firm “No!”" },
-    { id: "nihao", meaning: "hello", syllables: drillSyl("你好", "nǐ hǎo", [2, 3]), aim: "Rise first, then go low." },
-    { id: "wojiao", meaning: "I’m called", syllables: drillSyl("我叫", "wǒ jiào", [3, 4]), aim: "Stay low, then jump up and drop." },
-    { id: "gaoxing", meaning: "happy", syllables: drillSyl("高兴", "gāo xìng", [1, 4]), aim: "Hold it high, then drop." },
-    { id: "zaijian", meaning: "goodbye", syllables: drillSyl("再见", "zài jiàn", [4, 4]), aim: "Drop twice. Go back up before the second one." },
   ],
   checks: [
     {

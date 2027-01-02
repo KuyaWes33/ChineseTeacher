@@ -47,6 +47,23 @@ it("doesn't end the chat until the learner has said goodbye", async () => {
   expect([await over("我叫Sam"), await over("再见"), await over("zàijiàn"), await over("bye")]).toEqual([false, true, true, true]);
 });
 
+it("hands out a call pass with the instructions locked in, and never the key", async () => {
+  fetched.mockImplementation(async () => Response.json({ name: "auth_tokens/abc", other: "k" }));
+  expect(await (await ask({ want: "call" })).json()).toEqual({ token: "auth_tokens/abc" });
+  const sent = JSON.parse(String(fetched.mock.calls[0][1]?.body));
+  expect(sent.uses).toBe(1);
+  expect(sent.bidiGenerateContentSetup.systemInstruction.parts[0].text).toContain("Xiǎo Lín");
+  expect((await ask({ want: "call" }, "wrong")).status).toBe(401);
+  expect(fetched).toHaveBeenCalledTimes(1);
+});
+
+it("recaps a call, keeping only complete phrases", async () => {
+  fetched.mockImplementation(async () => gemini({ fixes: [{ chinese: "我是加拿大人", why: "Country first." }, { chinese: "" }] }));
+  const lines = [{ who: "you", text: "我是人加拿大" }];
+  expect(await (await ask({ want: "recap", lines })).json()).toEqual({ fixes: [{ chinese: "我是加拿大人", why: "Country first." }] });
+  expect((await ask({ want: "recap", lines: [{ who: "app", text: "x" }] })).status).toBe(400);
+});
+
 it("says when the daily allowance is used up", async () => {
   fetched.mockImplementation(async () => new Response("", { status: 429 }));
   const res = await ask({ turns: [] });
